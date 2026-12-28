@@ -4,14 +4,30 @@
 {
   const { app, store, offline, rides, el: h } = window, { map, page, phone, hooks, byId, state, calm, say } = app, { keyOf, lineOf, turnMile } = window.model;
   const $ = (id) => document.getElementById(id), body = document.body;
-  let tab = "lines", rider = null, rehearsal = null;
+  let tab = "lines", rider = null, rehearsal = null, reports = null, late = false; // the list from the last time is drawn at once
 
   const recorder = window.recorder({ onChange: () => rider?.drawTrack() });
   const plan = window.planner({ app, say, onChange() { if (tab === "plan") plan.render($("plan")); if (rider?.on) rider.draw(); } });
   const { button, twice } = plan, { mi, miles } = page;
   app.showTab = showTab;
-  rider = window.rider({ app, plan, recorder, say, practiceActs: () => rehearsal?.acts() ?? [] });
+  rider = window.rider({ app, plan, recorder, say, practiceActs: () => rehearsal?.acts() ?? [], report: () => reports.atRider() });
   rehearsal = window.practice({ app, plan, rider });
+  reports = window.reporter({ app, plan, rider, say, onChange(changed) {
+    if (changed.has(state.selected)) news();
+    if (tab === "saved") drawSaved();
+    if (rider.on) { rider.drawTop(); rider.draw(); }
+  } });
+
+  // A new report about the line of the plan. Someone who is typing a mile would lose it if the page was written again, so then
+  // it is `late` and waits until they are done. The click that ends the typing still has to find its button.
+  function news() {
+    const { activeElement: here } = document;
+    late = $("plan").contains(here) && here.matches("input:not([type=checkbox])");
+    if (late || tab !== "plan") return;
+    plan.render($("plan"));
+    if (here?.id && document.activeElement === body) $(here.id)?.focus({ preventScroll: true });
+  }
+  $("plan").addEventListener("focusout", () => { if (late) setTimeout(() => { if (late) news(); }, 400); });
 
   // ---------- pages ----------
   function showTab(name) {
@@ -35,7 +51,7 @@
   }
   for (const b of $("tabs").children) b.addEventListener("click", () => { if (b.dataset.tab === tab && app.listOpen) app.setPanel(false); else showTab(b.dataset.tab); });
   Object.assign(hooks, {
-    letGo: rider.letGo, turning: () => rider.following, acts: plan.acts, mine: plan.tapped, arrive: plan.arrive, plan: () => showTab("plan"),
+    letGo: rider.letGo, turning: () => rider.following, acts: (p) => [...plan.acts(p), ...reports.acts(p)], asks: reports.asks, report: reports.open, news: reports.news, mine: plan.tapped, arrive: plan.arrive, plan: () => showTab("plan"),
     // Saving a map is for phones. The part is kept in the miles of the data files, which do not change when a line is turned around.
     extras: ({ line: { id }, route, from, to }) => (phone.matches ? [offline.box(keyOf(id), from <= 0 && to >= route.miles ? null : [from, to].map((mile) => Math.round(turnMile(id, mile) * 100) / 100).sort((a, b) => a - b))] : []),
     chartHome: () => (tab === "ride" && rider.on && rider.chartHost.isConnected ? rider.chartHost : null),
@@ -103,16 +119,16 @@
     letGo();
     if (!phone.matches || (e.points?.length ?? 1) > 1 || app.flight.on) return;
     const { lngLat, point } = e;
-    hold = setTimeout(() => { hold = 0; navigator.vibrate?.(20); plan.menu(lngLat.toArray()); }, 600);
+    hold = setTimeout(() => { hold = 0; navigator.vibrate?.(20); plan.menu(lngLat.toArray(), reports.menu); }, 600);
     start = point;
   });
   map.on("touchmove", (e) => { if (hold && start && Math.hypot(e.point.x - start.x, e.point.y - start.y) > 8) letGo(); });
   for (const event of ["touchend", "touchcancel", "dragstart", "zoomstart"]) map.on(event, letGo);
-  map.on("contextmenu", (e) => { if (!phone.matches && !app.flight.on) plan.menu(e.lngLat.toArray()); });
+  map.on("contextmenu", (e) => { if (!phone.matches && !app.flight.on) plan.menu(e.lngLat.toArray(), reports.menu); });
 
   // ---------- saved ----------
   async function drawSaved() {
-    const box = $("saved"), maps = h("div"), past = await recorder.list().catch(() => []);
+    const box = $("saved"), maps = h("div"), past = await recorder.list().catch(() => []), unsent = reports.unsent();
     offline.live(maps, () => maps.replaceChildren(...(offline.packs().length ? offline.packs().map((p) => offline.row(p)) : [h("p", {}, "None yet. Open a line and tap “Save for offline” while you have Wi-Fi.")])));
     const ride = (one) => h("div", { className: "pack" },
       h("p", {}, h("b", {}, `${one.name}${one.practice ? " (practice)" : ""}`), h("small", {}, `${new Date(one.start).toLocaleDateString("en-US", { dateStyle: "medium" })}: ${miles(one.miles)}, ${Math.round(one.up).toLocaleString("en-US")} ft up, ${window.ahead.time(one.hours, true)} moving`)),
@@ -137,11 +153,12 @@
       h("h2", {}, "Saved"), window.install.card(),
       h("h3", {}, "Offline maps"), maps,
       h("h3", {}, "Rides"), past.length ? past.map(ride) : h("p", {}, "Start ride mode and tap “Record” to keep a ride."),
+      unsent.length > 0 && [h("h3", {}, "Reports to send"), unsent],
       h("h3", {}, "Your things in a file"), h("p", {}, "Plans and rides, to keep somewhere safe or to open on another phone. Offline maps are not in it."),
       h("p", { className: "acts" }, button("Save my things", () => window.backup.save(), "link"), button("Open a saved file", () => pick.click(), "link"), pick),
       h("h3", {}, "Try it at home"), h("p", {}, "A practice ride moves you along a line, so that you can see how ride mode works."),
       button(`Practice ride: ${sample.name}`, () => rehearsal.start(sample.id), "main"), check,
-      h("p", { className: "small" }, "Your position, plans and rides stay on this phone. If you delete the app, only what you saved in a file is left."),
+      h("p", { className: "small" }, "Your position, plans and rides stay on this phone. Only a report that you send has a place in it. If you delete the app, only what you saved in a file is left."),
     ].flat(2).filter(Boolean));
     box.scrollTop = top;
   }
@@ -149,13 +166,14 @@
   // ---------- the app itself ----------
   if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
     let wanted = false, asked = 0;
-    // Someone in the middle of a ride is not asked.
-    const offer = (worker) => { if (!worker || !navigator.serviceWorker.controller || rider.on) return; say("A new version of this map is ready.", "Update", () => { wanted = true; worker.postMessage("update"); }); };
+    // Someone in the middle of a ride is not asked. Neither is someone who opens the map for the first time: then no older
+    // version is active, although an iPhone already calls the one that waits the controller.
+    const offer = ({ waiting: worker, active }) => { if (!worker || !active || rider.on) return; say("A new version of this map is ready.", "Update", () => { wanted = true; worker.postMessage("update"); }); };
     navigator.serviceWorker.addEventListener("controllerchange", () => { if (wanted) location.reload(); });
     navigator.serviceWorker.register("sw.js").then((reg) => {
-      offer(reg.waiting);
-      reg.addEventListener("updatefound", () => { const worker = reg.installing; worker?.addEventListener("statechange", () => { if (worker.state === "installed") offer(reg.waiting); }); });
-      rider.ended.add(() => offer(reg.waiting));
+      offer(reg);
+      reg.addEventListener("updatefound", () => { const worker = reg.installing; worker?.addEventListener("statechange", () => { if (worker.state === "installed") offer(reg); }); });
+      rider.ended.add(() => offer(reg));
       document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && Date.now() - asked > 3600000) { asked = Date.now(); reg.update().catch(() => {}); } });
       // The app's own files are kept for every state. The lines of a state only once someone has looked at it.
       navigator.serviceWorker.ready.then(({ active }) => active.postMessage({ keep: window.STATE.id }));
@@ -163,11 +181,11 @@
   }
 
   // The credits open by themselves and take a third of a small map. A tap on the button brings them back.
-  if (phone.matches) setTimeout(() => { const credits = document.querySelector(".maplibregl-ctrl-attrib"); credits?.classList.remove("maplibregl-compact-show"); credits?.removeAttribute("open"); }, 6000);
+  if (phone.matches) setTimeout(app.foldCredits, 6000);
 
   // Where someone left off.
   $("tabs").firstElementChild.setAttribute("aria-current", "page");
-  Object.assign(app, { rider, plan, recorder, rehearsal });
+  Object.assign(app, { rider, plan, recorder, rehearsal, reports });
   plan.draw();
   page.refresh();
   app.settle(true); // the sheet's true size is known only now

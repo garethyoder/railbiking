@@ -1,7 +1,7 @@
 "use strict";
 // What the data files say, ready for use: the lines with their miles, and the points with what they mean.
 window.model = (() => {
-  const { unpack, numbers, route: makeRoute, partAt } = window.measure, code = window.STATE.id;
+  const { unpack, numbers, route: makeRoute, partAt, mileAt, nearest } = window.measure, code = window.STATE.id;
   const data = window.RAIL_LINES[code], feet = window.RAIL_HEIGHTS?.[code] ?? {}, marks = window.RAIL_POINTS?.[code] ?? { lines: [], points: [], tours: [] };
 
   // What is left of a line. No line is ever called open, legal or safe to ride: nobody checked that.
@@ -53,6 +53,7 @@ window.model = (() => {
   // ---------- points ----------
   // Whatever is only worked out, and not seen by anyone, says so: `guess`.
   const KINDS = {
+    report: { name: "Reported by a rider", many: "Reported by riders" },
     trestle: { name: "Trestle", many: "Trestles" },
     bridge: { name: "Bridge", many: "Bridges" },
     removed: { name: "Bridge is gone", many: "Bridges that are gone" },
@@ -81,11 +82,41 @@ window.model = (() => {
     for (const p of some) p.status = p.mile === null ? p.on ?? null : partAt(route, p.mile).piece.status;
   }
 
+  // What riders report. The server (server/reports/) has the same words, and takes no others.
+  const REPORTED = { overgrown: "Overgrown", rocks: "Rocks on the track", tree: "Fallen tree", washout: "Washed out", bridge: "Bridge is out", rails: "Rails are missing", gate: "Locked gate" };
+  const PASS = { yes: "You can get past.", carry: "You can only get past by carrying your railbike.", no: "You cannot get past." };
+
+  // Reports come in while the page is open, so unlike the other points they change. They are always the last ones.
+  // The phone and the server can have map data of different days. So the spot on the ground says which mile it is.
+  const fixed = points.length, flat = new Map();
+  function placeOf({ line: id, at }) {
+    const far = (l) => nearest(l.pieces.map((p) => p.line), at).metres;
+    const line = byId.get(id) ?? lines.find((l) => l.bounds[0][0] <= at[0] && l.bounds[1][0] >= at[0] && l.bounds[0][1] <= at[1] && l.bounds[1][1] >= at[1] && far(l) < 100);
+    if (!line) return null;
+    if (!flat.has(line.id)) flat.set(line.id, makeRoute(line, null));
+    const route = flat.get(line.id), { metres, mile } = mileAt(route, at);
+    if (metres < 60) return { line: line.id, mile, status: partAt(route, mile).piece.status };
+    const [piece] = line.pieces.map((p) => ({ p, metres: nearest([p.line], at).metres })).sort((a, b) => a.metres - b.metres);
+    return { line: line.id, mile: null, status: piece.p.status };
+  }
+  function setReports(rows) {
+    points.length = fixed;
+    for (const [id, some] of pointsOf) if (some.some((p) => p.kind === "report")) pointsOf.set(id, some.filter((p) => p.kind !== "report"));
+    for (const row of rows) {
+      const place = placeOf(row);
+      if (!place) continue;
+      const { kind: what, ...rest } = row, p = { ...rest, ...place, i: points.length, kind: "report", what };
+      points.push(p);
+      pointsOf.set(p.line, [...(pointsOf.get(p.line) ?? []), p]);
+    }
+  }
+
   // ---------- in words ----------
   const n = (v) => Math.round(v).toLocaleString("en-US");
   const list = (some) => (some.length < 2 ? some.join("") : `${some.slice(0, -1).join(", ")} and ${some[some.length - 1]}`);
   const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
   const month = (text) => `${MONTHS[Number(text.slice(5, 7)) - 1]} ${text.slice(0, 4)}`;
+  const day = (text) => `${MONTHS[Number(text.slice(5, 7)) - 1]} ${Number(text.slice(8, 10))}, ${text.slice(0, 4)}`;
   // A length that is only known roughly.
   const about = (feet) => (feet >= 2640 ? `${(feet / 5280).toFixed(1)} miles` : `${n(feet >= 1000 ? Math.round(feet / 100) * 100 : Math.round(feet / 10) * 10)} feet`);
   const NOTED = {
@@ -99,8 +130,20 @@ window.model = (() => {
     gate: ["Gate across the line", "It can be locked."], fence: ["Fence across the line", "There may be no way through."], posts: ["Posts or a chain on the line", "They keep cars out, and can stop a railbike."],
     block: ["The line is blocked", "The map data shows a barrier here, such as blocks or a heap."], end: ["End of the track", "A bumper stands here."], derail: ["Derailer on the track", "It throws runaway cars off the track, and can do the same to a railbike."],
   };
+  // A few words behind a title, where there is no room to say who it is from.
+  const mark = (p) => (KINDS[p.kind].guess ? " (estimate)" : p.kind === "report" ? " (reported)" : "");
+  const people = (some, one, more) => (some === 1 ? `One person ${one}` : `${some} people ${more}`);
   // What there is to say about a point: a title, and the rest in short sentences.
   function tell(p) {
+    if (p.kind === "report") {
+      const said = [`${PASS[p.pass] ?? ""} Seen on ${day(p.seen)}.${p.waiting ? " Not sent yet." : ""}`.trim()];
+      if (p.waiting) said.push("Nobody else sees this yet. It waits here until there is service.");
+      else if (p.still) said.push(`${people(p.still, "has", "have")} seen it too, last on ${day(p.last)}.`);
+      else said.push(p.last > p.seen ? `Seen again on ${day(p.last)}. Nobody else has confirmed it.` : "Nobody else has confirmed it.");
+      if (p.gone) said.push(`${people(p.gone, "says", "say")} that it is gone.`);
+      if (p.wrong) said.push(`${people(p.wrong, "says", "say")} that it is not true.`);
+      return { title: REPORTED[p.what] ?? "The line is blocked", said };
+    }
     const over = p.over?.length ? ` over ${list(p.over)}` : "", said = [];
     if (p.kind === "trestle" || p.kind === "bridge") {
       if (p.name && over) said.push(`It crosses ${list(p.over)}.`);
@@ -133,5 +176,5 @@ window.model = (() => {
     return { title: "Trees or brush over the track", said: [`They hide the track for about ${about(p.feet)} in the aerial photo of ${month(p.photo)}.`] };
   }
 
-  return { state: data.state, date: data.date, STATUS, ORDER, KINDS, lines, byId, points, pointsOf, boundsOf, keyOf, lineOf, routeOf, turn, turnMile, turned, tell, n, list, about, places: window.RAIL_PLACES?.[code] };
+  return { state: data.state, date: data.date, STATUS, ORDER, KINDS, REPORTED, PASS, lines, byId, points, pointsOf, boundsOf, keyOf, lineOf, routeOf, turn, turnMile, turned, setReports, tell, mark, day, n, list, about, places: window.RAIL_PLACES?.[code] };
 })();

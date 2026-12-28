@@ -9,10 +9,10 @@ const PORT = process.env.PORT ?? 8133, home = process.env.MAP ?? `http://127.0.0
 module.exports = defineConfig({
   testDir: "tests", testMatch: /\.spec\.js/, timeout: 60000, workers: Number(process.env.WORKERS ?? 2), fullyParallel: true, reporter: "list",
   use: { baseURL: home, actionTimeout: 15000, permissions: ["geolocation"] },
-  webServer: process.env.MAP ? undefined : { command: "node server/local.js", env: { PORT: String(PORT) }, url: home, reuseExistingServer: false },
+  webServer: process.env.MAP ? undefined : { command: "node server/local.js", env: { PORT: String(PORT), KEPT: "memory" }, url: home, reuseExistingServer: false },
   projects: [
     phone("android", "chromium", "Pixel 7"), phone("iphone", "webkit", "iPhone 15"),
     { name: "sizes", testMatch: "sizes.spec.js" },
-    { name: "computer", testMatch: "computer.spec.js", use: { browserName: "chromium", viewport: { width: 1280, height: 800 } } },
+    { name: "computer", testMatch: /computer.*\.spec\.js/, use: { browserName: "chromium", viewport: { width: 1280, height: 800 } } },
   ],
 });

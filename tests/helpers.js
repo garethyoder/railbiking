@@ -10,16 +10,21 @@ function png(r, g, b) {
 const GROUND = png(129, 200, 0), PAPER = png(214, 226, 200), LINE = "irvona-branch";
 
 // Opens the map, with a line's page if there is an id. Gives back every error that the page runs into from then on.
-async function open(page, { id = LINE, path = "./" } = {}) {
+// All tests share one list of reports, so the page only gets to see it if the test is about reports.
+async function open(page, { id = LINE, path = "./", reports = false } = {}) {
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.stack));
   page.on("console", (m) => { if (m.type() === "error" && !/Failed to load resource|access control|due to|ERR_/.test(m.text())) errors.push(m.text()); });
-  await page.addInitScript(([ground, paper]) => {
+  await page.addInitScript(([ground, paper, shared]) => {
     const real = window.fetch, bytes = (text) => Uint8Array.from(atob(text), (c) => c.charCodeAt(0));
     window.noService = localStorage.getItem("no-service") === "1";
     window.asked = []; // every address outside of the site that the page asks for
     window.fetch = async (to, set) => {
       const url = String(to?.url ?? to);
+      if (/reports\//.test(url)) {
+        if (window.noService) throw new TypeError("Failed to fetch");
+        if (!shared) return new Response('{"reports":[]}');
+      }
       if (!/^https:/.test(url)) return real(to, set);
       window.asked.push(new URL(url).host);
       await new Promise((done) => setTimeout(done, 5));
@@ -27,12 +32,13 @@ async function open(page, { id = LINE, path = "./" } = {}) {
       if (window.noService) throw new TypeError("Failed to fetch");
       return new Response(bytes(/amazonaws/.test(url) ? ground : paper));
     };
-  }, [GROUND, PAPER].map((b) => b.toString("base64")));
+  }, [...[GROUND, PAPER].map((b) => b.toString("base64")), reports]);
   await page.goto(path + (id ? `#pa/${id}` : ""));
   await page.waitForFunction(() => window.app?.rider);
   return errors;
 }
-const idle = (page) => page.evaluate(() => new Promise((done) => { if (app.map.loaded() && !app.map.isMoving()) done(); else app.map.once("idle", () => done()); }));
+// Waits until the map is at rest, with its signs drawn. A map that has everything it needs can still be placing them.
+const idle = (page) => page.evaluate(() => new Promise((done) => { app.map.once("idle", () => done()); app.map.triggerRepaint(); }));
 // Where a place is on the screen.
 const onScreen = (page, at) => page.evaluate((lnglat) => { const { x, y } = app.map.project(lnglat), box = app.map.getContainer().getBoundingClientRect(); return { x: x + box.left, y: y + box.top }; }, at);
 // Opens the page again. WebKit calls it an error when a page goes away while the map is still loading, so that comes first.
@@ -55,4 +61,24 @@ async function startRide(page, mile) {
   await page.getByRole("button", { name: /^Start: / }).click();
   await expect(page.locator(".tile")).toHaveCount(3);
 }
-module.exports = { open, reload, idle, onScreen, service, stand, tile, startRide, LINE };
+// A mile to report about. Every test has five miles of the line for itself, because all of them share one list of reports.
+// The next time that the same test runs, its spot is a little before the last one, so that the old one is not in the way.
+const spotFor = (info, n) => n * 5 + 0.92 - (info.project.name === "iphone" ? 0.1 : 0) - (info.repeatEachIndex + info.retry) * 0.2;
+// What the page of the line says about a report at a mile.
+const reported = (page, mile) => page.locator("#line-body .places button", { hasText: "Seen on" }).filter({ hasText: new RegExp(`Mile ${mile.toFixed(1).replace(".0", "").replace(".", "\\.")}\\.(?!\\d)`) });
+// What someone else has sent before. Gives back the number of the report.
+async function sent(page, mile, more = {}) {
+  return page.evaluate(async ([m, set]) => {
+    const random = (length) => Array.from(crypto.getRandomValues(new Uint8Array(length)), (v) => "abcdefghijklmnopqrstuvwxyz234567"[v % 32]).join(""), id = random(16);
+    const what = { do: "report", id, phone: random(24), line: app.state.selected, at: measure.spotAt(app.page.about(app.state.selected).route, m), kind: "tree", pass: "no", ...set };
+    await fetch("reports/pa", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(what) });
+    await app.reports.look();
+    return id;
+  }, [mile, more]);
+}
+async function fillReport(page, kind, pass) {
+  await page.locator("#report-kinds .choice", { hasText: kind }).click();
+  await page.locator("#report .three .choice").filter({ hasText: new RegExp(`^\\s*${pass}\\s*$`) }).click();
+  await page.locator("#report").getByRole("button", { name: "Send" }).click();
+}
+module.exports = { open, reload, idle, onScreen, service, stand, tile, startRide, spotFor, reported, sent, fillReport, LINE };

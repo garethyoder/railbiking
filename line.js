@@ -1,7 +1,7 @@
 "use strict";
 // One line's page in the side panel, and its height chart. app.js owns the map and is told what to show.
-window.linePage = function ({ icon, onPick, onSection, onTurn, onHover, onGo, onPoint, onFly, onPlan, onShare, extras = () => [] }) {
-  const { STATUS, ORDER, KINDS, byId, pointsOf, routeOf, turn, turnMile, turned, tell, n, list: words, about: rough, date } = window.model;
+window.linePage = function ({ icon, onPick, onSection, onTurn, onHover, onGo, onPoint, onFly, onPlan, onShare, onReport, extras = () => [], news = () => null }) {
+  const { STATUS, ORDER, KINDS, byId, pointsOf, routeOf, turn, turnMile, turned, tell, mark, n, list: words, about: rough, date } = window.model;
   const { heightAt, gradeAt, spotAt, partAt, between, ground, clamp } = window.measure;
   const $ = (id) => document.getElementById(id), h = window.el;
   const svg = (tag, set = {}, ...kids) => {
@@ -62,12 +62,17 @@ window.linePage = function ({ icon, onPick, onSection, onTurn, onHover, onGo, on
     go.addEventListener("click", () => onPoint(p));
     return h("li", {}, go);
   };
-  // Long lists start short.
-  function places(stops, first = 12) {
-    const box = list(stops.slice(0, first).map(place), "places");
-    if (stops.length <= first) return box;
-    const more = h("button", { className: "link" }, `Show all ${stops.length}`);
-    more.addEventListener("click", () => { box.append(...stops.slice(first).map(place)); more.remove(); });
+  // Long lists start short. One that someone has opened stays open when the page is written again, for example for a new report.
+  const unfolded = new Set();
+  function places(key, stops, first = 12) {
+    if (unfolded.has(key) || stops.length <= first) return list(stops.map(place), "places");
+    const box = list(stops.slice(0, first).map(place), "places"), more = h("button", { className: "link" }, `Show all ${stops.length}`);
+    more.addEventListener("click", () => {
+      unfolded.add(key);
+      box.append(...stops.slice(first).map(place));
+      more.remove();
+      box.children[first].firstChild.focus({ preventScroll: true }); // the button is gone, and the keyboard needs a place to go on from
+    });
     return [box, more];
   }
   const jump = (text, from, to) => {
@@ -133,15 +138,16 @@ window.linePage = function ({ icon, onPick, onSection, onTurn, onHover, onGo, on
   const GUESS = "Nobody has checked these. They are worked out from height data, maps and aerial photos, so some are wrong and others are missing.";
   const guessed = ({ p }) => KINDS[p.kind].guess;
   function along() {
-    const spans = of("trestle", "bridge", "removed"), gone = spans.filter((s) => s.p.kind === "removed").length, tunnels = of("tunnel"), roads = of("crossing"), joins = of("join"), known = of("noted", "gate"), guesses = of("gap", "break", "slope", "brush");
+    const spans = of("trestle", "bridge", "removed"), gone = spans.filter((s) => s.p.kind === "removed").length, tunnels = of("tunnel"), roads = of("crossing"), joins = of("join"), reports = of("report"), known = of("noted", "gate"), guesses = of("gap", "break", "slope", "brush"), fresh = news();
     const bigger = roads.filter((s) => s.p.size < 2), broken = spans.filter((s) => s.p.noted).length;
     return [
-      group("spans", `Bridges (${spans.length || "none"})`, gone + broken > 0 && h("p", {}, h("b", {}, `${[gone && `${count(gone, "bridge is", "bridges are")} gone`, broken && `${count(broken, "bridge is", "bridges are")} closed or broken`].filter(Boolean).join(", and ")}. `), "You cannot get across there."), spans.length ? places(spans) : h("p", {}, "No bridges are mapped here."),
+      group("spans", `Bridges (${spans.length || "none"})`, gone + broken > 0 && h("p", {}, h("b", {}, `${[gone && `${count(gone, "bridge is", "bridges are")} gone`, broken && `${count(broken, "bridge is", "bridges are")} closed or broken`].filter(Boolean).join(", and ")}. `), "You cannot get across there."), spans.length ? places("spans", spans) : h("p", {}, "No bridges are mapped here."),
         spans.length > 0 && h("p", { className: "small" }, "Nobody has checked if a bridge is safe. A bridge is only called a trestle if a source calls it one, so there may be more of those.")),
-      tunnels.length > 0 && group("tunnels", `Tunnels (${tunnels.length})`, places(tunnels)),
-      group("trouble", `Trouble (${known.length + guesses.length || "none known"})`, known.length > 0 && [h("p", {}, "Shown on OpenStreetMap:"), places(known)], h("p", { className: "estimate" }, h("b", {}, `Estimates (${guesses.length || "none"}). `), GUESS), guesses.length > 0 && places(guesses)),
-      group("roads", `Road crossings (${roads.length || "none"})`, roads.length ? places(bigger.length ? bigger : roads) : h("p", {}, "No road crossings are mapped here."), bigger.length > 0 && bigger.length < roads.length && h("p", { className: "small" }, `And ${count(roads.length - bigger.length, "driveway or farm track", "driveways and farm tracks")}, listed under “Mile by mile”.`)),
-      joins.length > 0 && group("joins", `Meets track in use (${joins.length})`, h("p", {}, "Trains run on the other track. Stay off it."), places(joins)),
+      tunnels.length > 0 && group("tunnels", `Tunnels (${tunnels.length})`, places("tunnels", tunnels)),
+      group("trouble", `Trouble (${reports.length + known.length + guesses.length || "none known"})`, reports.length > 0 && [h("p", {}, "Reported by riders:"), places("reports", reports, 40)], h("p", { className: "acts" }, button("Report a blocked spot", "report-spot", () => onReport(now.line.id))), fresh && h("p", { className: "small" }, fresh),
+        known.length > 0 && [h("p", {}, "Shown on OpenStreetMap:"), places("known", known)], h("p", { className: "estimate" }, h("b", {}, `Estimates (${guesses.length || "none"}). `), GUESS), guesses.length > 0 && places("guesses", guesses)),
+      group("roads", `Road crossings (${roads.length || "none"})`, roads.length ? places("roads", bigger.length ? bigger : roads) : h("p", {}, "No road crossings are mapped here."), bigger.length > 0 && bigger.length < roads.length && h("p", { className: "small" }, `And ${count(roads.length - bigger.length, "driveway or farm track", "driveways and farm tracks")}, listed under “Mile by mile”.`)),
+      joins.length > 0 && group("joins", `Meets track in use (${joins.length})`, h("p", {}, "Trains run on the other track. Stay off it."), places("joins", joins)),
     ];
   }
 
@@ -156,7 +162,7 @@ window.linePage = function ({ icon, onPick, onSection, onTurn, onHover, onGo, on
 
   // Everything on the chart as text, in order.
   function byMile() {
-    const rows = now.stops.filter(inside).map(({ p, mile }) => { const { title, said } = tell(p); return [mile, h("span", {}, h("img", { src: icon(p), alt: "" }), `${title}${KINDS[p.kind].guess ? " (estimate)" : ""}`, h("small", {}, said.join(" ")))]; });
+    const rows = now.stops.filter(inside).map(({ p, mile }) => { const { title, said } = tell(p); return [mile, h("span", {}, h("img", { src: icon(p), alt: "" }), `${title}${mark(p)}`, h("small", {}, said.join(" ")))]; });
     for (const { from, to, piece } of clip()) rows.push([from, h("em", {}, track(piece.status), `${STATUS[piece.status].name} until mile ${mi(to)}`)]);
     rows.sort((a, b) => a[0] - b[0]);
     const el = group("table", "Mile by mile"), fill = () => {
@@ -234,7 +240,8 @@ window.linePage = function ({ icon, onPick, onSection, onTurn, onHover, onGo, on
       if (p.kind === "removed") out.append(svg("path", { d: `M${px + wide / 2 - 4},${lanes.spans - 10}l8,8m0,-8l-8,8`, class: "gone-bridge" }));
       else out.append(svg("rect", { x: px, y: lanes.spans - (p.kind === "tunnel" ? 7 : p.kind === "trestle" ? 14 : 10), width: wide, height: p.kind === "tunnel" ? 7 : p.kind === "trestle" ? 14 : 10, class: `span ${p.kind}` }));
     }
-    for (const s of of("gap", "break", "slope", "brush", "gate", "noted")) out.append(svg("path", { d: diamond(clamp(x(s.mile), LEFT + 5, width - RIGHT - 5), lanes.trouble - 4, 4.5), class: guessed(s) ? "guess" : "known" }));
+    // What riders report comes last, so that it lies on top.
+    for (const s of of("gap", "break", "slope", "brush", "gate", "noted", "report")) out.append(svg("path", { d: diamond(clamp(x(s.mile), LEFT + 5, width - RIGHT - 5), lanes.trouble - 4, 4.5), class: guessed(s) ? "guess" : s.p.kind === "report" ? "reported" : "known" }));
     for (const leg of route.legs) if (leg.to < route.miles && leg.to > from && leg.to < to) out.append(svg("line", { x1: x(leg.to), x2: x(leg.to), y1: TOP, y2: bottom, class: "break" }));
     cross = svg("g", { class: "cross", visibility: "hidden" }, svg("line", { y1: TOP, y2: bottom }), svg("circle", { r: known ? 4.5 : 0 }));
     out.append(cross);
@@ -244,13 +251,13 @@ window.linePage = function ({ icon, onPick, onSection, onTurn, onHover, onGo, on
   }
 
   function writeKey() {
-    const mark = (what, name, width = 12) => { const el = svg("svg", { width, height: 15 }); el.append(...what); return h("span", {}, el, name); };
+    const sample = (what, name, width = 12) => { const el = svg("svg", { width, height: 15 }); el.append(...what); return h("span", {}, el, name); };
     const rect = (kind, y, height) => svg("rect", { x: 3, y, width: 5, height, class: `span ${kind}` });
     $("key").replaceChildren(
       h("p", {}, h("b", {}, "Track"), ORDER.map((s) => h("span", {}, h("i", { className: `on ${s}` }), STATUS[s].name))),
-      h("p", {}, h("b", {}, "Bridges"), mark([rect("bridge", 4, 10)], "Bridge"), mark([rect("trestle", 1, 14)], "Trestle"), mark([svg("path", { d: "M2,5l8,8m0,-8l-8,8", class: "gone-bridge" })], "Gone"), mark([rect("tunnel", 8, 7)], "Tunnel")),
-      h("p", {}, h("b", {}, "Roads"), mark([svg("line", { x1: 5, x2: 5, y1: 14, y2: 2, class: "road" })], "Main road"), mark([svg("line", { x1: 5, x2: 5, y1: 14, y2: 9, class: "road" })], "Driveway or farm track")),
-      h("p", {}, h("b", {}, "Trouble"), mark([svg("path", { d: diamond(6, 8, 4.5), class: "known" })], "On the map"), mark([svg("path", { d: diamond(6, 8, 4.5), class: "guess" })], "Estimate, not checked")));
+      h("p", {}, h("b", {}, "Bridges"), sample([rect("bridge", 4, 10)], "Bridge"), sample([rect("trestle", 1, 14)], "Trestle"), sample([svg("path", { d: "M2,5l8,8m0,-8l-8,8", class: "gone-bridge" })], "Gone"), sample([rect("tunnel", 8, 7)], "Tunnel")),
+      h("p", {}, h("b", {}, "Roads"), sample([svg("line", { x1: 5, x2: 5, y1: 14, y2: 2, class: "road" })], "Main road"), sample([svg("line", { x1: 5, x2: 5, y1: 14, y2: 9, class: "road" })], "Driveway or farm track")),
+      h("p", {}, h("b", {}, "Trouble"), sample([svg("path", { d: diamond(6, 8, 4.5), class: "reported" })], "Reported"), sample([svg("path", { d: diamond(6, 8, 4.5), class: "known" })], "On the map"), sample([svg("path", { d: diamond(6, 8, 4.5), class: "guess" })], "Estimate, not checked")));
   }
 
   // Put the crosshair at a mile and say what is there.
@@ -264,7 +271,7 @@ window.linePage = function ({ icon, onPick, onSection, onTurn, onHover, onGo, on
     const here = now.stops.filter((s) => Math.abs(s.mile - mile) <= reach).sort((a, b) => Math.abs(a.mile - mile) - Math.abs(b.mile - mile));
     const slant = grade === null || Math.abs(grade) < 0.15 ? "Level" : `${grade > 0 ? "Climbs" : "Drops"} ${Math.abs(grade).toFixed(1)}%`;
     tip.replaceChildren(h("p", {}, h("b", {}, `Mile ${mi(mile)}`), feet !== null && h("b", {}, `${n(feet)} ft`)), h("p", {}, h("i", { className: `on ${piece.status}` }), STATUS[piece.status].name, feet !== null && `, ${slant.toLowerCase()}`),
-      ...here.slice(0, 3).map((s) => h("p", {}, h("img", { src: icon(s.p), alt: "" }), `${tell(s.p).title}${KINDS[s.p.kind].guess ? " (estimate)" : ""}`)), here.length > 3 ? h("p", {}, `and ${here.length - 3} more`) : "");
+      ...here.slice(0, 3).map((s) => h("p", {}, h("img", { src: icon(s.p), alt: "" }), `${tell(s.p).title}${mark(s.p)}`)), here.length > 3 ? h("p", {}, `and ${here.length - 3} more`) : "");
     tip.hidden = false;
     tip.style.left = `${clamp(px - tip.offsetWidth / 2, 4, Math.max(4, plot.width - tip.offsetWidth - 4))}px`;
     chart.setAttribute("aria-valuenow", mi(mile));
@@ -384,6 +391,7 @@ window.linePage = function ({ icon, onPick, onSection, onTurn, onHover, onGo, on
       at = null;
       tip.hidden = true;
       closeChart(false);
+      unfolded.clear();
       $("line-name").textContent = now.line.name;
       $("line-where").textContent = [now.line.company, `${words(now.line.counties)} ${now.line.counties.length > 1 ? "counties" : "County"}`].filter(Boolean).join(", ");
       showSection();
@@ -394,6 +402,18 @@ window.linePage = function ({ icon, onPick, onSection, onTurn, onHover, onGo, on
     // The flight is at this mile. Someone who is pointing at the chart comes first, but a finger that is long gone does not.
     follow(mile) { if (now && plot && !chart.matches(mouse.matches ? ":hover, :focus-visible" : ":focus-visible")) point(clamp(mile, now.from, now.to)); },
     redraw: draw,
+    // The points along the lines are not the same as a moment ago. If this line has none of the new ones, its page stays as it is.
+    renew(changed) {
+      loaded.clear();
+      if (!now) return;
+      const { from, to } = now;
+      now = { ...about(now.line.id), from, to };
+      if (!changed.has(now.line.id)) return;
+      const left = document.activeElement?.id;
+      draw();
+      writePage();
+      if (left && document.activeElement === document.body) $(left)?.focus({ preventScroll: true });
+    },
     refresh: () => now && writePage(),
     get now() { return now; },
   };

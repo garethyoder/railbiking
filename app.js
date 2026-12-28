@@ -1,20 +1,22 @@
 "use strict";
 {
   const { STATUS, ORDER, KINDS, lines, byId, points, boundsOf, routeOf, tell, places } = window.model;
-  const { spotAt, mileAt, heightAt, partAt, unpack } = window.measure;
+  const { spotAt, mileAt, heightAt, partAt, unpack, clamp } = window.measure;
   const $ = (id) => document.getElementById(id), h = window.el;
   const phone = matchMedia("(max-width: 900px), (pointer: coarse)");
   const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const [west, south, east, north] = window.STATE.box, WHOLE = [[west, south], [east, north]];
 
   // What the pages for planning and riding want to be told or asked. phone.js fills this in.
-  const hooks = { letGo() {}, turning: () => false, acts: () => [], extras: () => [], chartHome: () => null, onSelect() {}, onTurn() {}, cover: () => null, mine() {}, plan() {}, arrive() {} };
+  const hooks = { letGo() {}, turning: () => false, acts: () => [], asks: () => null, report() {}, news: () => null, extras: () => [], chartHome: () => null, onSelect() {}, onTurn() {}, cover: () => null, mine() {}, plan() {}, arrive() {} };
   const state = { on: new Set(ORDER), selected: null, stretch: null, is3d: false, orbiting: false };
 
   // ---------- points ----------
   // Icons are drawn here, so the map needs no outside sprite or font server. `from` is the zoom from which a kind shows as an
   // icon; it is a dot for the two levels before that. What is only worked out stands in a dashed diamond, not in a circle.
+  // What riders report has a yellow sign, like the warnings along a road.
   const LOOK = {
+    report: { color: "#1c2329", fill: "#ffcf26", from: 9, sign: true, path: "M10.9 6.6h2.2l-.4 7h-1.4zM12 14.8a1.3 1.3 0 1 0 0 2.6 1.3 1.3 0 0 0 0-2.6z" },
     tour: { color: "#1565a8", from: 5, path: "M12 5l2 4.6 5 .4-3.8 3.3 1.2 4.9-4.4-2.6-4.4 2.6 1.2-4.9L5 10l5-.4z" },
     removed: { color: "#8a2f12", from: 10, hollow: true, path: "M4.6 8.6h5.2l-1.7 2.3H4.6zM19.4 8.6h-3.2l-1.7 2.3h4.9zM5.2 17.4v-4.6h2.3v4.6zM16.5 17.4v-4.6h2.3v4.6z" },
     trestle: { color: "#7a4a1e", from: 10, path: "M4.4 7.6h15.2v2.1H4.4zM8 9.7h1.8l-2 8.2H5.9zM14.2 9.7H16l2.1 8.2h-1.9zM11.1 9.7h1.8v8.2h-1.8zM7 13.2h10v1.5H7z" },
@@ -29,32 +31,43 @@
     brush: { color: "#95560a", from: 12.5, guess: true, path: "M12 7.4 9.2 11h1.6l-2.2 3.2h2.7v2h1.4v-2h2.7L13.2 11h1.6z" },
     crossing: { color: "#7d6000", from: 12.5, path: "M6.4 5.8 12 10.5l5.6-4.7 1.6 1.9L14 12l5.2 4.3-1.6 1.9-5.6-4.7-5.6 4.7-1.6-1.9L10 12 4.8 7.7z" },
   };
+  const SIGNS = {
+    overgrown: { path: "M12 6 8.7 10.2h1.8L7.7 14h3.4v3.2h1.8V14h3.4l-2.8-3.8h1.8z" },
+    rocks: { path: "M6.6 14.6l1.5-3 2.3-.4 1.7 3.4zM12.7 14.6l.9-2.8 2.4-.5 1.5 3.3zM9.7 10.6l1.2-2.7 2.5.1 1.1 2.7-1.7.6-.7-.3-.8.3z" },
+    tree: { path: "M5.8 12.9l5.3-1.7-.8-2.3 7.6.7-4.4 5.9-.9-2.6-5.3 1.7z" },
+    washout: { strokes: true, path: "M6.4 10.4c1.3-1.6 2.5-1.6 3.8 0s2.5 1.6 3.8 0 2.5-1.6 3.7 0M7.6 14c1.2-1.5 2.1-1.5 3.2 0s2.2 1.5 3.3 0 1.7-1.4 2.4-.6" },
+    bridge: { path: "M5.6 9.2h4.7l-1.6 2.1H5.6zM18.4 9.2h-3l-1.6 2.1h4.6zM6.8 15.6v-3.3h2v3.3zM15.2 15.6v-3.3h2v3.3z" },
+    rails: { strokes: true, path: "M6.2 10.2h3.4M6.2 13.8h3.4M14.4 10.2h3.4M14.4 13.8h3.4M7.9 8.7v6.6M16.1 8.7v6.6" },
+    gate: { path: "M7.9 11.2h8.2v5.4H7.9zM9.2 11.2V9.4a2.8 2.8 0 0 1 5.6 0v1.8h-1.6V9.4a1.2 1.2 0 0 0-2.4 0v1.8z" },
+  };
   const ICON = 48, PRIORITY = Object.keys(LOOK);
-  function drawIcon({ color, path, hollow, guess, strokes }) {
+  function drawIcon({ color, fill, path, hollow, guess, sign, strokes }) {
     const canvas = document.createElement("canvas"), c = canvas.getContext("2d");
     canvas.width = canvas.height = ICON;
     c.scale(ICON / 24, ICON / 24);
     c.beginPath();
-    if (guess) { c.moveTo(12, 0.9); c.lineTo(23.1, 12); c.lineTo(12, 23.1); c.lineTo(0.9, 12); c.closePath(); } else c.arc(12, 12, 11, 0, 7);
-    c.fillStyle = hollow || guess ? "#fff" : color; c.fill();
-    c.strokeStyle = hollow || guess ? color : "#fff"; c.lineWidth = hollow || guess ? 1.8 : 1.5;
+    const light = hollow || guess || sign;
+    if (guess || sign) { c.moveTo(12, 0.9); c.lineTo(23.1, 12); c.lineTo(12, 23.1); c.lineTo(0.9, 12); c.closePath(); } else c.arc(12, 12, 11, 0, 7);
+    c.fillStyle = fill ?? (light ? "#fff" : color); c.fill();
+    c.strokeStyle = light ? color : "#fff"; c.lineWidth = light ? 1.8 : 1.5; c.lineJoin = "round";
     if (guess) c.setLineDash([3, 1.7]);
     c.stroke();
     c.setLineDash([]);
     const drawn = new Path2D(path);
-    c.fillStyle = c.strokeStyle = hollow || guess ? color : "#fff";
-    if (strokes) { c.lineWidth = 1.9; c.lineCap = "round"; c.stroke(drawn); } else c.fill(drawn, "evenodd");
+    c.fillStyle = c.strokeStyle = light ? color : "#fff";
+    if (strokes) { c.lineWidth = sign ? 1.6 : 1.9; c.lineCap = "round"; c.stroke(drawn); } else c.fill(drawn, "evenodd");
     return canvas;
   }
-  for (const kind of Object.values(LOOK)) kind.icon = drawIcon(kind).toDataURL();
-  const icon = (p) => LOOK[p.kind].icon;
+  for (const [what, sign] of Object.entries(SIGNS)) SIGNS[what] = { ...LOOK.report, strokes: false, ...sign };
+  for (const kind of [...Object.values(LOOK), ...Object.values(SIGNS)]) kind.icon = drawIcon(kind).toDataURL();
+  const icon = (p) => (SIGNS[p.what] && p.kind === "report" ? SIGNS[p.what] : LOOK[p.kind]).icon;
   const shown = new Set(PRIORITY);
   const visible = (p) => shown.has(p.kind) && (!p.status || state.on.has(p.status));
   const shape = (type, coordinates, properties = {}) => ({ type: "Feature", properties, geometry: { type, coordinates } });
   const collection = (features = []) => ({ type: "FeatureCollection", features });
   // Driveways and farm tracks come one step later than roads.
   const levelOf = (p) => (p.kind === "crossing" && p.size === 2 ? "drive" : p.kind);
-  const pointShape = (p) => shape("Point", p.at, { i: p.i, kind: p.kind, level: levelOf(p), rank: PRIORITY.indexOf(p.kind) });
+  const pointShape = (p) => shape("Point", p.at, { i: p.i, kind: p.kind === "report" && SIGNS[p.what] ? `report-${p.what}` : p.kind, level: levelOf(p), rank: PRIORITY.indexOf(p.kind) });
   const pointData = () => collection(points.filter((p) => p.line !== state.selected && visible(p)).map(pointShape));
   const ownPoints = () => collection(points.filter((p) => p.line && p.line === state.selected && visible(p)).map(pointShape));
 
@@ -164,7 +177,7 @@
           ...["points", "own"].flatMap((source) => {
             const early = source === "own" ? 2.5 : 0;
             return [
-              ...[["dots", (k) => LOOK[k].from - 2, (k) => LOOK[k].from]].flatMap(([name, from, to]) => PRIORITY.filter((k) => k !== "tour").map((k) => ({ id: `${source}-${name}-${k}`, type: "circle", source, minzoom: Math.max(5, from(k) - early), maxzoom: to(k) - early, filter: ["==", ["get", "level"], k], paint: { "circle-color": LOOK[k].color, "circle-radius": 3.6, "circle-stroke-color": "#fff", "circle-stroke-width": 1 } }))),
+              ...[["dots", (k) => LOOK[k].from - 2, (k) => LOOK[k].from]].flatMap(([name, from, to]) => PRIORITY.filter((k) => k !== "tour").map((k) => ({ id: `${source}-${name}-${k}`, type: "circle", source, minzoom: Math.max(5, from(k) - early), maxzoom: to(k) - early, filter: ["==", ["get", "level"], k], paint: { "circle-color": LOOK[k].fill ?? LOOK[k].color, "circle-radius": LOOK[k].fill ? 4.2 : 3.6, "circle-stroke-color": LOOK[k].fill ? LOOK[k].color : "#fff", "circle-stroke-width": LOOK[k].fill ? 1.5 : 1 } }))),
               ...["drive", ...PRIORITY.toReversed()].map((level) => ({ id: `${source}-${level}`, type: "symbol", source, minzoom: level === "drive" ? 13.8 - early / 2 : LOOK[level].from - early, filter: ["==", ["get", "level"], level], layout: { "icon-image": ["get", "kind"], "icon-size": ["interpolate", ["linear"], ["zoom"], 8, 0.72, 14, 1], "icon-padding": 0, "icon-allow-overlap": ["step", ["zoom"], level === "tour", 14, true] } })),
             ];
           }),
@@ -180,7 +193,7 @@
     throw error;
   }
   map.on("style.load", () => {
-    for (const [id, p] of Object.entries(LOOK)) map.addImage(id, drawIcon(p).getContext("2d").getImageData(0, 0, ICON, ICON), { pixelRatio: 2 });
+    for (const [id, p] of [...Object.entries(LOOK), ...Object.entries(SIGNS).map(([what, sign]) => [`report-${what}`, sign])]) map.addImage(id, drawIcon(p).getContext("2d").getImageData(0, 0, ICON, ICON), { pixelRatio: 2 });
     ready = true;
     paintLook(); redraw(); drawChosen();
   });
@@ -255,7 +268,7 @@
   // The keyboard goes on inside of it. The browser must not scroll there, because the map itself is on its way.
   pointPopup.on("open", () => [...pointPopup.getElement().querySelectorAll("a[href], button")].find((e) => e.offsetParent)?.focus({ preventScroll: true }));
   pointPopup.on("open", () => document.body.classList.add("telling"));
-  pointPopup.on("close", () => { openPoint = null; document.body.classList.remove("telling"); });
+  pointPopup.on("close", () => { openPoint = seat = null; document.body.classList.remove("telling"); });
   const closePopup = () => pointPopup.remove();
 
   function redraw() {
@@ -282,6 +295,20 @@
     map.getSource("points")?.setData(pointData());
     map.getSource("own")?.setData(ownPoints());
     if (openPoint && !visible(openPoint)) closePopup();
+  }
+  // Riders have reported something, or said something about a report. `changed` has the lines that it is about.
+  function renew(changed) {
+    page.renew(changed);
+    if (ready) drawPoints();
+    if (openPoint?.kind !== "report") return;
+    const same = points.find((p) => p.kind === "report" && p.id === openPoint.id), left = document.activeElement;
+    if (!same) return closePopup();
+    if (JSON.stringify({ ...same, i: 0 }) === JSON.stringify({ ...openPoint, i: 0 })) { openPoint = same; return; }
+    const was = seat;
+    showPoint(same);
+    seat = was;
+    reseat(); // it may say more now
+    if (left !== document.body && left?.isConnected) left.focus({ preventScroll: true }); // someone may be typing somewhere else
   }
 
   // How close together the mile markers of the chosen line are, from each zoom level on.
@@ -358,7 +385,7 @@
   });
   matchMedia("(orientation: portrait)").addEventListener("change", () => {
     const center = middle;
-    if (phone.matches && center && !flight.on && !hooks.turning()) map.once("resize", () => requestAnimationFrame(() => map.easeTo({ center, offset: free(), duration: 0 })));
+    if (phone.matches && center && !flight.on && !hooks.turning()) map.once("resize", () => requestAnimationFrame(() => { if (seat) reseat(); else map.easeTo({ center, offset: free(), duration: 0 }); }));
   });
   const home = () => (state.stretch ? boundsOf(state.stretch) : state.selected ? byId.get(state.selected).bounds : WHOLE);
   function set3d(on) { flight.end(); showTerrain(on); moveTo(home()); }
@@ -458,6 +485,7 @@
   const page = window.linePage({
     icon,
     extras: (now) => hooks.extras(now),
+    news: () => hooks.news(),
     onPick: (id) => select(id, Boolean(id)),
     onSection: (some) => { flight.end(); state.stretch = some; drawChosen(); moveTo(home()); },
     onTurn(from, to) {
@@ -470,8 +498,8 @@
     onGo: (at, mile) => { if (flight.on) flight.seek(mile); else goTo(at); },
     onFly: (from, to) => whenReady(() => fly(from, to)),
     onPlan: () => hooks.plan(),
-    // On a phone the point goes low in what is left of the map, so that there is room above it for what we say about it.
-    onPoint: (p) => { turnOn(p); goTo(p.at, 15, phone.matches ? 90 : 0); showPoint(p); },
+    onReport: (id) => hooks.report(id),
+    onPoint: (p) => { turnOn(p); visit(p, 15); },
     onShare: (line) => window.share.open(line),
   });
 
@@ -524,7 +552,7 @@
       if (moved && !phone.matches && !flight.on && !map.isMoving()) map.panBy([moved / 2, 0], { duration: 0 });
       if (moved && ready) map.redraw();
     };
-    if (!slide) { fit(); settle(); return; }
+    if (!slide) { fit(); settle(); reseat(); return; }
     const how = { duration: 200, easing: "ease-out", fill: "both" }, box = $("layers"), from = box.getBoundingClientRect().left;
     if (!open) fit();
     body.classList.add("sliding");
@@ -569,10 +597,10 @@
   function checkRow(kind) {
     const box = h("input", { type: "checkbox", checked: true }), row = h("label", { className: "check" }, box, h("img", { src: LOOK[kind].icon, alt: "" }), h("span", {}, KINDS[kind].many));
     box.addEventListener("change", () => { if (box.checked) shown.add(kind); else shown.delete(kind); drawPoints(); });
-    if (KINDS[kind].guess) $("guesses").append(row); else if (kind === "noted" || kind === "gate") $("estimate-note").before(row); else $("points").append(row);
+    if (KINDS[kind].guess) $("guesses").append(row); else if (["report", "noted", "gate"].includes(kind)) $("estimate-note").before(row); else $("points").append(row);
     return box;
   }
-  const boxes = new Map(["trestle", "bridge", "removed", "tunnel", "crossing", "join", "tour", "noted", "gate", "gap", "break", "slope", "brush"].filter((k) => points.some((p) => p.kind === k)).map((k) => [k, checkRow(k)]));
+  const boxes = new Map(["trestle", "bridge", "removed", "tunnel", "crossing", "join", "tour", "report", "noted", "gate", "gap", "break", "slope", "brush"].filter((k) => k === "report" || points.some((p) => p.kind === k)).map((k) => [k, checkRow(k)]));
   // Someone who picks a place from a line's page wants to see it, even if its kind is off.
   function turnOn(p) {
     if (!shown.has(p.kind)) boxes.get(p.kind).click();
@@ -580,7 +608,7 @@
   }
   for (const p of points.filter((p) => p.kind === "tour")) {
     const go = h("button", { type: "button", className: "place" }, h("img", { src: icon(p), alt: "" }), h("span", {}, h("b", {}, p.name), h("small", {}, p.where)));
-    go.addEventListener("click", () => { turnOn(p); if (phone.matches) setPanel(false); goTo(p.at, 11); showPoint(p); });
+    go.addEventListener("click", () => { turnOn(p); if (phone.matches) setPanel(false); visit(p, 11); });
     $("tour-list").append(h("li", {}, go));
   }
   $("tours").hidden = !$("tour-list").children.length;
@@ -641,31 +669,53 @@
     return { line: lines[f.properties.i], status: f.properties.s };
   };
 
-  // Move the map if a part of what was just opened is out of sight: past the edge, under a phone's sheet, the 3D button or the settings.
+  // Go to a point and say what is there.
+  function visit(p, zoom = 0) {
+    if (phone.matches) { showPoint(p); seat = null; sit(zoom); } else { goTo(p.at, zoom); showPoint(p); map.once("moveend", bringIn); }
+  }
+  // On a phone the point goes as low in what is left of the map as it takes for the words to fit above it, and below the
+  // messages of a ride. `seat` is where that was. If there is more or less room later on, it moves there again.
+  let seat = null;
+  // The names of the sources take up a lot of a phone. They stay behind the round i.
+  function foldCredits() { const credits = document.querySelector(".maplibregl-ctrl-attrib"); credits?.classList.remove("maplibregl-compact-show"); credits?.removeAttribute("open"); }
+  function sit(zoom = seat?.zoom) {
+    foldCredits();
+    const high = $("map").clientHeight, { bottom: hidden, left } = cover(), low = high - hidden, { top, bottom } = padding(), middle = (high + top - bottom) / 2;
+    const over = $("ride-top").children.length ? $("ride-top").getBoundingClientRect().bottom : listOpen || innerWidth > innerHeight ? 0 : 58;
+    document.body.style.setProperty("--tell", `${Math.max(90, low - over - 38)}px`);
+    const y = Math.round(clamp(over + pointPopup.getElement().offsetHeight + 24, middle, low - 14));
+    if (seat?.y === y && seat.left === left) return;
+    goTo(openPoint.at, zoom, y - middle);
+    seat = { y, left, zoom };
+  }
+  const reseat = () => { if (seat && openPoint && phone.matches && !flight.on) sit(); };
+  map.on("movestart", (e) => { if (e.originalEvent) seat = null; }); // someone looks around, so the map stays where they put it
+  // On a computer, move the map if a part of what was just opened is out of sight: past the edge, under the 3D button or the settings.
   function bringIn() {
-    if (flight.on) return;
-    const el = pointPopup.getElement(), [area, box, layers, menu] = [$("map"), el, $("layers"), $("settings")].map((e) => e.getBoundingClientRect()), hidden = phone.matches && cover();
-    const top = box.top - area.top, bottom = box.bottom - area.top, high = phone.matches ? 62 : 8, low = area.height - (hidden ? hidden.bottom + 8 : 36);
-    const left = box.left - (hidden ? area.left + hidden.left : box.top < layers.bottom ? layers.right : area.left) - 8, right = box.right - (!phone.matches && menu.width && box.top < menu.bottom ? menu.left : area.right) + 8;
-    const across = left < 0 ? left : Math.max(0, right), down = top < high ? top - high : bottom > low ? Math.min(bottom - low, top - high) : 0;
+    if (flight.on || !openPoint) return;
+    const el = pointPopup.getElement(), [area, box, layers, menu] = [$("map"), el, $("layers"), $("settings")].map((e) => e.getBoundingClientRect());
+    const top = box.top - area.top - 8, bottom = box.bottom - area.bottom + 36;
+    const left = box.left - (box.top < layers.bottom ? layers.right : area.left) - 8, right = box.right - (menu.width && box.top < menu.bottom ? menu.left : area.right) + 8;
+    const across = left < 0 ? left : Math.max(0, right), down = top < 0 ? top : bottom > 0 ? Math.min(bottom, top) : 0;
     pointPopup.options.anchor = el.className.match(/anchor-([a-z-]+)/)[1]; // or it could change sides on the way
     if (across || down) map.panBy([across, down], { duration: calm ? 0 : 300 });
   }
   const outside = (words, href) => h("a", { href, target: "_blank", rel: "noopener" }, words);
   function showPoint(p) {
     popup.remove();
-    const { title, said } = tell(p), line = byId.get(p.line), kind = KINDS[p.kind], [lon, lat] = p.at, acts = h("p", { className: "acts" });
+    const { title, said } = tell(p), line = byId.get(p.line), kind = KINDS[p.kind], [lon, lat] = p.at, ask = hooks.asks(p), acts = h("p", { className: "acts" });
     if (line && line.id !== state.selected) { const go = h("button", { className: "link" }, line.name); go.addEventListener("click", () => select(line.id, false)); acts.append(go); }
-    if (p.kind !== "tour" && !overPhoto()) { const see = h("button", { className: "link" }, "See it from above"); see.addEventListener("click", () => { if (!$("satellite").checked) $("satellite").click(); goTo(p.at, 16.5); see.remove(); }); acts.append(see); }
+    if (p.kind !== "tour" && !overPhoto()) { const see = h("button", { className: "link" }, "See it from above"); see.addEventListener("click", () => { if (!$("satellite").checked) $("satellite").click(); visit(p, 16.5); }); acts.append(see); }
     if (p.link) acts.append(outside(p.kind === "tour" ? "Their website" : "Read more", p.link));
     if (p.kind === "tour" || (p.kind === "crossing" && p.size < 2)) acts.append(outside("Driving directions", `https://www.google.com/maps/dir/?api=1&destination=${lat},${lon}`));
     if (p.kind === "crossing" && p.size < 2) acts.append(outside("Street View", `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${lat},${lon}`));
     acts.prepend(...hooks.acts(p));
     const mile = p.mile === null || !line ? null : page.mi(window.model.turnMile(line.id, p.mile));
-    const el = h("div", {}, h("b", {}, title), title.toLowerCase().includes(kind.name.toLowerCase()) || p.kind === "tour" ? null : h("p", { className: "kind" }, kind.name), kind.guess && h("p", { className: "alert" }, "This is an estimate. Nobody has checked it."), h("p", { className: "note" }, said.join(" ")),
+    const el = h("div", {}, h("b", {}, title), title.toLowerCase().includes(kind.name.toLowerCase()) || p.kind === "tour" ? null : h("p", { className: "kind" }, kind.name), kind.guess && h("p", { className: "alert" }, "This is an estimate. Nobody has checked it."),
+      // What someone can answer to a report comes early, because on a phone the rest may take some scrolling.
+      ask ? [h("p", { className: "note" }, said[0]), ask, said.length > 1 && h("p", { className: "note" }, said.slice(1).join(" "))] : h("p", { className: "note" }, said.join(" ")),
       line && h("p", { className: "far" }, mile === null ? `On a side track of the ${line.name}` : `Mile ${mile} of the ${line.name}${p.status ? `, ${STATUS[p.status].name.toLowerCase()}` : ""}`), acts);
-    // Over the page of a line on a phone there is only room above the point.
-    pointPopup.options.anchor = phone.matches && listOpen && innerHeight > innerWidth ? "bottom" : undefined;
+    pointPopup.options.anchor = phone.matches ? "bottom" : undefined;
     pointPopup.setLngLat(p.at).setDOMContent(el).addTo(map);
     openPoint = p;
   }
@@ -688,9 +738,7 @@
     if (!p) closePopup();
     if (own) return hooks.mine(own.properties);
     if (p) {
-      if (phone.matches) goTo(p.at, 0, 90);
-      showPoint(p);
-      if (!phone.matches) bringIn();
+      if (phone.matches) visit(p); else { showPoint(p); bringIn(); }
       return;
     }
     const found = !hooks.turning() && lineAt(e.point);
@@ -746,6 +794,6 @@
   const first = wanted();
   setPanel(!phone.matches || !first.id);
   drawList();
-  window.app = { map, page, state, lines, byId, points, phone, calm, hooks, flight, select, goTo, moveTo, settle, setPanel, set3d, whenReady, placeChart, showPoint, turnOn, shape, collection, pointPopup, icon, redraw, drawPoints, plain, cover, brought: first.plan, get listOpen() { return listOpen; } };
+  window.app = { map, page, state, lines, byId, points, phone, calm, hooks, flight, select, goTo, moveTo, visit, reseat, settle, foldCredits, setPanel, set3d, whenReady, placeChart, turnOn, renew, shape, collection, pointPopup, icon, redraw, drawPoints, plain, cover, brought: first.plan, get listOpen() { return listOpen; } };
   if (first.id) { select(first.id); map.jumpTo(cameraFor(byId.get(first.id).bounds)); }
 }

@@ -1,6 +1,6 @@
 "use strict";
 // Ride mode: where someone is, which way they ride, and what lies ahead.
-window.rider = function ({ app, plan, recorder, say, practiceActs }) {
+window.rider = function ({ app, plan, recorder, say, practiceActs, report }) {
   const { map, page, lines, byId, calm, shape, collection, icon } = app;
   const { ahead, measure, store, el: h } = window, { tell, KINDS, STATUS, keyOf, lineOf, turned, n: number } = window.model, { mi, miles } = page, { button } = plan;
   const $ = (id) => document.getElementById(id);
@@ -174,6 +174,7 @@ window.rider = function ({ app, plan, recorder, say, practiceActs }) {
     box.replaceChildren(...rows.map(([kind, text, ...acts]) => h("div", { className: kind, role: "status" }, acts[0] === "arrow" && arrow(), h("span", {}, text), acts.filter(Array.isArray).map(([name, what]) => button(name, what)))));
     drawArrow();
     refit(); // the messages cover some of the map
+    app.reseat();
   }
   const arrow = () => { const a = h("i", { id: "way-back", ariaHidden: "true" }); a.innerHTML = '<svg viewBox="0 0 24 24" width="28" height="28"><path d="M12 2l7 18-7-4-7 4z" fill="currentColor"/></svg>'; return a; };
   function drawTools() {
@@ -184,6 +185,7 @@ window.rider = function ({ app, plan, recorder, say, practiceActs }) {
   }
   $("north").addEventListener("click", () => { northUp = !northUp; follow(true); drawTools(); refit(); });
   $("recenter").addEventListener("click", () => follow(true));
+  $("report-here").addEventListener("click", report);
 
   // ---------- the sheet ----------
   let drawn = null, held = false;
@@ -198,7 +200,7 @@ window.rider = function ({ app, plan, recorder, say, practiceActs }) {
   let tailKey = "";
   function drawTail() {
     const key = JSON.stringify([practice, recorder.on, keepOn, lockSaid]);
-    if (key !== tailKey) { tailKey = key; tail.replaceChildren(recordRow(), awakeRow(), stopRow(), h("p", { className: "small" }, "The map does not know everything that can be on the track. Look ahead, and stop before every road, bridge and tunnel.")); }
+    if (key !== tailKey) { tailKey = key; tail.replaceChildren(button("Report a blocked spot", report, "wide"), recordRow(), awakeRow(), stopRow(), h("p", { className: "small" }, "The map does not know everything that can be on the track. Look ahead, and stop before every road, bridge and tunnel.")); }
     const words = $("recorded");
     if (words) { const g = recorder.sum(); words.textContent = `Recording: ${mi(g.miles)} miles, ${ahead.time(g.hours, true)} moving`; }
   }
@@ -209,8 +211,8 @@ window.rider = function ({ app, plan, recorder, say, practiceActs }) {
 
   const tile = (name, big, ...small) => h("div", { className: "tile" }, h("small", {}, name), h("b", {}, big), ...small.filter(Boolean).map((text) => h("span", {}, text)));
   const row = (s) => {
-    const { title, said: words } = tell(s.p), b = button("", () => { app.turnOn(s.p); app.goTo(s.p.at, 15, 90); app.showPoint(s.p); }, "place");
-    b.append(h("img", { src: icon(s.p), alt: "" }), h("span", {}, h("b", {}, title), h("small", {}, `${KINDS[s.p.kind].guess ? "Estimate. " : ""}${words[0] ?? ""}`)), h("strong", {}, ahead.far(s.ahead)));
+    const { title, said: words } = tell(s.p), b = button("", () => { app.turnOn(s.p); app.visit(s.p, 15); }, "place");
+    b.append(h("img", { src: icon(s.p), alt: "" }), h("span", {}, h("b", {}, title), h("small", {}, `${KINDS[s.p.kind].guess ? "Estimate. " : s.p.kind === "report" ? "Reported. " : ""}${words[0] ?? ""}`)), h("strong", {}, ahead.far(s.ahead)));
     return h("li", {}, b);
   };
   // The places at the two ends of a line, if the data has them. Turned around, they change places too.
@@ -231,7 +233,7 @@ window.rider = function ({ app, plan, recorder, say, practiceActs }) {
     const track = ahead.track(route, way, mile), rails = ahead.rails(route, way, mile), end = way > 0 ? route.miles - mile : mile, goal = plan.target(id, mile), live = track.find((t) => t.status === "live"), toward = endName(line, way > 0);
     glance.replaceChildren(
       // Its whole name would lose its last word here, and that one matters.
-      trouble[0] ? tile("Trouble", ahead.far(trouble[0].ahead), trouble[0].p.kind === "removed" ? "The bridge is gone" : tell(trouble[0].p).title, ahead.guess(trouble[0]) && "Estimate") : tile("Trouble", "–", "None is known ahead"),
+      trouble[0] ? tile("Trouble", ahead.far(trouble[0].ahead), trouble[0].p.kind === "removed" ? "The bridge is gone" : tell(trouble[0].p).title, ahead.guess(trouble[0]) ? "Estimate" : trouble[0].p.kind === "report" && "Reported") : tile("Trouble", "–", "None is known ahead"),
       roads[0] ? tile("Road", ahead.far(roads[0].ahead), tell(roads[0].p).title) : tile("Road", "–", "None is mapped ahead"),
       goal.stop ? tile(`Stop ${goal.n}`, goal.left < ahead.HERE ? "Here" : ahead.far(goal.left), ahead.time(goal.hours), goal.day && `Day ${goal.day}`)
         : rails !== null && rails < end - 0.05 ? tile("Rails end", ahead.far(rails)) : tile("Line ends", ahead.far(end), toward));
@@ -308,6 +310,7 @@ window.rider = function ({ app, plan, recorder, say, practiceActs }) {
 
   // ---------- starting and stopping ----------
   function start(line, { rehearse = false } = {}) {
+    app.pointPopup.remove(); // or it would lie over what the ride has to say
     if (on) stop();
     if (app.flight.on) app.flight.end();
     if (app.state.is3d) app.set3d(false);

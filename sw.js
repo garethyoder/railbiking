@@ -6,7 +6,7 @@ const VERSION = "dev";
 const OURS = "railbike-mapper-"; // other sites under the same address could have files here too
 const NAME = `${OURS}${VERSION}`;
 const APP = ["./", "style.css", "load.js", "vendor/maplibre-gl.css", "vendor/maplibre-gl.js", "data/outlines.js",
-  "el.js", "measure.js", "store.js", "model.js", "ahead.js", "offline.js", "qr.js", "line.js", "fly.js", "app.js", "settings.js", "record.js", "backup.js", "install.js", "plan.js", "ride.js", "practice.js", "phone.js",
+  "el.js", "measure.js", "store.js", "model.js", "ahead.js", "offline.js", "qr.js", "line.js", "fly.js", "app.js", "settings.js", "record.js", "backup.js", "install.js", "plan.js", "ride.js", "reports.js", "practice.js", "phone.js",
   "manifest.webmanifest", "icons/icon.svg", "icons/icon-192.png", "icons/icon-512.png", "icons/icon-maskable-512.png", "icons/apple-touch-icon.png"];
 const dataOf = (state) => ["lines", "places", "heights", "points"].map((name) => `data/${state}/${name}.js`);
 
@@ -47,7 +47,8 @@ self.addEventListener("message", (e) => {
   })().catch(() => { /* the page asks again the next time it opens */ }));
 });
 self.addEventListener("fetch", (e) => {
-  if (e.request.method !== "GET" || new URL(e.request.url).origin !== location.origin) return;
+  // What riders report is only good if it is new. reports.js keeps the last list itself, and says how old it is.
+  if (e.request.method !== "GET" || new URL(e.request.url).origin !== location.origin || /\/reports\/\w+\.json$/.test(new URL(e.request.url).pathname)) return;
   const which = e.request.mode === "navigate" ? "./" : e.request;
   const kept = async () => (await caches.open(NAME)).match(which, { ignoreSearch: true });
   e.respondWith((async () => {

@@ -9,6 +9,26 @@ list of lines. Versions are major.minor.patch, as in [Semantic Versioning](https
 
 0 as the first number means that it has not been tried on real phones yet.
 
+## 0.3.0 - 2026-12-28
+
+### Added
+- *Report a blocked spot*: overgrown, rocks, a fallen tree, washed out, a bridge that is out, missing rails or a locked gate,
+  and whether you can get past it. Everyone sees it within a minute or so
+- Reports have yellow signs on the map. They are also on the page of their line, in a plan, and in *Ride*, which warns you
+  before you get there
+- Say if something that others have reported is *still there*, *gone* or *not true*. When two people say that it is gone, or
+  three that it is not true, it goes off the map. So does a report that nobody has confirmed for a year
+- Without service, a report waits on your phone and goes out later. *Saved* shows what is still waiting
+- You can take back your own report
+
+### Changed
+- On a phone, the map moves so that all of the box about a point fits
+- On a line's page, a long list that you have opened stays open until you go to another line
+
+### Fixed
+- An iPhone said that a new version is ready when someone opened the map for the first time
+- On a phone on its side, buttons, messages and the scale lay over each other in ride mode
+
 ## 0.2.0 - 2026-12-28
 
 ### Added

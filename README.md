@@ -29,9 +29,9 @@ Every line has the color of what is left of it:
   miles, and the page covers only that stretch.
 - **Along the lines** are trestles, bridges, bridges that are gone, tunnels, road crossings, gates, and the places where a
   line meets track in use. They show when you zoom in or pick a line.
-- **Trouble** comes in two kinds. A round sign is something that a mapper wrote down, such as *closed* or *washed out*. A
-  dashed diamond is an **estimate** that nobody has checked: no bridge found, nothing mapped in between, a steep hillside
-  above, or trees and brush over the track.
+- **Trouble** comes in three kinds. A yellow diamond is something that a rider has **reported**. A round sign is something that
+  a mapper wrote down, such as *closed* or *washed out*. A dashed diamond is an **estimate** that nobody has checked: no
+  bridge found, nothing mapped in between, a steep hillside above, or trees and brush over the track.
 - **The list** can be sorted by rails, length or name, and searched by line, railroad, county or town. Untick a kind of line
   to hide it.
 - **3D view** has a slider for the height of the hills. *Fly over in 3D* on a line's page follows the line from above.
@@ -64,6 +64,19 @@ The rest is for phones:
 Phones allow GPS and offline maps only on a website with https. So these need the map on the web, which it is not yet. At
 home, the practice ride works in a narrow browser window too.
 
+## Report a blocked spot
+
+- **Report a blocked spot** is on a line's page under *Trouble*, in *Ride* as a yellow sign on the map, in the menu when you
+  hold your finger on a line, and in the box about a bridge or crossing. Pick what is in the way and if you can get past.
+  In *Ride* it is about the place where you are.
+- **Everyone sees it** within a minute or so: the place, what is in the way, if you can get past, and the day. Nobody sees
+  who sent it. There is no text to write and no photo, because nobody checks a report first.
+- **Have you been there?** The box about a report asks this. *Still there* keeps it on the map. It goes away once two people
+  say *Gone* or three say *Not true*, or a year after someone last said that it is there.
+- **Without service** a report waits on your phone. It goes out when the map is open and you have service again.
+- **Take it back** is in the box about your own report. If others have seen the same thing, it stays until one more person
+  says that it is gone.
+
 ## Open it
 
 With [Node](https://nodejs.org) installed, run this in the project's folder, and open http://localhost:8080:
@@ -71,8 +84,21 @@ With [Node](https://nodejs.org) installed, run this in the project's folder, and
     npm start
 
 Only your own computer can open that address. If something else uses it already, `npm start -- 8081` takes another one.
-Opening `index.html` in a browser works too. There is nothing to install or build, and no API key. The map pictures need an
-internet connection.
+Opening `index.html` in a browser works too, but without reports. There is nothing to install or build, and no API key. The
+map pictures need an internet connection.
+
+### Look after the reports
+
+Reports that are sent on this computer are kept in `server/kept/`, which does not go to GitHub. To read them, or to take one
+off the map, run this in another window:
+
+    npm run reports
+    npm run reports -- hide <id, line or day>
+    npm run reports -- show <id, line or day>
+
+The first one lists every report with its id, also those that are off the map. `hide` takes one off by its id, all of a line,
+such as `irvona-branch`, or all that came on a day, such as `2026-12-28`. `show` puts them back. By its id, it also brings
+back a report that answers have taken off the map.
 
 ## Where the data comes from
 
@@ -103,7 +129,10 @@ No line is drawn by hand. The files in `data/` that are made from OpenStreetMap 
 - **Trees and brush** were only looked for on track that has rails. The method was tested on 150 places in use and 150 out of
   service. It called 1% of the first covered, and 32% of the second.
 - **No bridge found** means that the ground drops away and no map shows a bridge. Of 30 such places, one did have a bridge.
-- **Boulders.** No public source says where they are. A steep hillside above the track is the best hint there is.
+- **Boulders.** No public source says where they are. Until a rider reports some, a steep hillside above the track is the best
+  hint there is.
+- **Reports** come from other riders, and nobody checks them. One can be wrong or old, and a line without any can still be
+  blocked.
 - **Miles** are measured along the line on this map, so they differ from a railroad's own mileposts.
 
 ## Test
@@ -114,7 +143,8 @@ No line is drawn by hand. The files in `data/` that are made from OpenStreetMap 
     npm run test:pages
 
 The first set checks the data, the math and the files. The second one opens the map on a simulated computer, iPhone and
-Android phone, and at eight screen sizes. It also rides along a line with a simulated GPS.
+Android phone, and at eight screen sizes. It also rides along a line with a simulated GPS, and sends reports from one browser
+to another.
 
 ## Build the data again
 

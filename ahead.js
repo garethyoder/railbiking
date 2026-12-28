@@ -2,7 +2,7 @@
 // What lies ahead of someone on a line: trouble, roads, trains, the end of the rails, and the parts of a plan.
 // Nothing here touches the page, the map or the phone, so that all of it can be tested on its own.
 window.ahead = (() => {
-  const { ground } = window.measure, { KINDS, tell } = window.model;
+  const { ground } = window.measure, { KINDS, tell, mark } = window.model;
   const HERE = 0.03; // miles: anything this close counts as being here, not as behind
   const OFF = 75; // metres: the mapped line and the phone can each be wrong by this much under trees
   const WARN = 0.3; // miles before a danger that the map speaks up
@@ -13,7 +13,7 @@ window.ahead = (() => {
     .map((s) => ({ ...s, ahead: Math.max(0, s.ahead) })).sort((a, b) => a.ahead - b.ahead);
 
   const guess = ({ p }) => Boolean(KINDS[p.kind].guess);
-  const TROUBLE = new Set(["removed", "noted", "gate", "gap", "break", "slope", "brush"]);
+  const TROUBLE = new Set(["report", "removed", "noted", "gate", "gap", "break", "slope", "brush"]);
   // Track in use can also lie between two parts of a line. Then it has a length.
   const isTrouble = ({ p }) => TROUBLE.has(p.kind) || Boolean(p.noted) || (p.kind === "join" && Boolean(p.feet));
   const isRoad = ({ p }) => p.kind === "crossing" && !p.how;
@@ -45,10 +45,10 @@ window.ahead = (() => {
     if (live && live.from <= WARN) out.push({ key: "live", ahead: live.from, grave: true, text: live.from <= 0 ? "Trains may run on this track. Get off it." : `${when(live.from)}: trains may run on this track. Stop before it.` });
     for (const s of next(way, mile, stops)) {
       if (s.ahead > WARN) break;
-      const { kind, i, size, how } = s.p, main = kind === "crossing" && size === 0 && !how;
-      if (!main && !["removed", "noted", "gate", "gap", "break", "join"].includes(kind) && !s.p.noted) continue;
+      const { kind, i, size, how, id, pass } = s.p, main = kind === "crossing" && size === 0 && !how;
+      if (!main && !["report", "removed", "noted", "gate", "gap", "break", "join"].includes(kind) && !s.p.noted) continue;
       const { title } = tell(s.p);
-      out.push({ key: `point ${i}`, ahead: s.ahead, grave: ["removed", "gap"].includes(kind) || Boolean(s.p.noted), text: `${when(s.ahead)}: ${title}${main ? ", a main road" : ""}${guess(s) ? " (estimate)" : ""}` });
+      out.push({ key: `point ${id ?? i}`, ahead: s.ahead, grave: ["removed", "gap"].includes(kind) || Boolean(s.p.noted) || pass === "no", text: `${when(s.ahead)}: ${title}${main ? ", a main road" : ""}${mark(s.p)}` });
     }
     return out.sort((a, b) => a.ahead - b.ahead);
   }

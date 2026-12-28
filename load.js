@@ -13,7 +13,7 @@ window.STATES = [
   const find = (id) => window.STATES.find((s) => s.id === id);
   window.STATE = find(location.hash.slice(1).split("/")[0]) ?? find(kept) ?? window.STATES[0];
   const DATA = ["lines", "places", "heights", "points"].map((name) => `data/${window.STATE.id}/${name}.js`);
-  const APP = ["el.js", "measure.js", "store.js", "model.js", "ahead.js", "offline.js", "qr.js", "line.js", "fly.js", "app.js", "settings.js", "record.js", "backup.js", "install.js", "plan.js", "ride.js", "practice.js", "phone.js"];
+  const APP = ["el.js", "measure.js", "store.js", "model.js", "ahead.js", "offline.js", "qr.js", "line.js", "fly.js", "app.js", "settings.js", "record.js", "backup.js", "install.js", "plan.js", "ride.js", "reports.js", "practice.js", "phone.js"];
   for (const file of ["vendor/maplibre-gl.js", "data/outlines.js", ...DATA, ...APP]) {
     const script = document.createElement("script");
     script.src = file;

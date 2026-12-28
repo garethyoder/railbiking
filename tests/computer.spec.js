@@ -244,7 +244,7 @@ test("a ride is planned beside the map, with the keyboard or the mouse", async (
   // In another order, and with the start at a bridge that someone clicked.
   await plan.getByRole("button", { name: "Move up" }).nth(1).click();
   await expect(stops.nth(1)).toContainText(/^Stop 2: mile 1[12](\.\d)?\b/);
-  await page.evaluate(() => { const s = app.page.about("irvona-branch").stops.find((x) => x.p.kind === "bridge"); app.goTo(s.p.at, 14); app.showPoint(s.p); });
+  await page.evaluate(() => { const s = app.page.about("irvona-branch").stops.find((x) => x.p.kind === "bridge"); app.visit(s.p, 14); });
   await page.locator(".maplibregl-popup.point").getByRole("button", { name: "Start here" }).click();
   await expect(plan.locator(".start b")).toHaveText("Start: mile 3.4, Bridge over Bradley Run");
   await expect(page.locator("#toast")).toHaveText("Your ride starts at mile 3.4.");
@@ -431,5 +431,10 @@ test("the page also works straight from the folder, without a server", async ({ 
   const errors = await open(page, { path: url.pathToFileURL(path.join(__dirname, "../index.html")).href });
   await expect(page.locator("#line-name")).toHaveText("Irvona Branch");
   expect(await page.evaluate(() => app.lines.length)).toBeGreaterThan(3000);
+  // Nobody takes reports there, and it says so.
+  await expect(page.locator("#line-body")).toContainText("What riders report only shows on the map’s website.");
+  await page.click("#report-spot");
+  await expect(page.locator("#toast")).toContainText("Reports only work on the map’s website");
+  await expect(page.locator("#report")).toBeHidden();
   expect(errors).toEqual([]);
 });

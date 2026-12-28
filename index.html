@@ -105,6 +105,7 @@
     <section id="install" aria-label="Home screen" hidden></section>
     <div id="ride-tools" hidden>
       <button id="north" aria-label="Keep north up" aria-pressed="true"><svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><path d="M12 2l4 10H8z" fill="#c62828"/><path d="M12 22l4-10H8z" fill="#8b968f"/></svg></button>
+      <button id="report-here" aria-label="Report a blocked spot"><svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><path d="M12 1.5 22.5 12 12 22.5 1.5 12z" fill="#ffcf26" stroke="#1c2329" stroke-width="1.6" stroke-linejoin="round"/><path d="M12 7v6.2M12 16.4v.2" stroke="#1c2329" stroke-width="2.4" stroke-linecap="round"/></svg></button>
       <button id="recenter" hidden>Recenter</button>
     </div>
     <p id="status" role="status" hidden></p>
@@ -151,6 +152,20 @@
   <p id="share-said" role="status"></p>
   <div class="row"><button id="share-copy" class="main">Copy link</button> <button class="shut link">Close</button></div>
 </dialog>
+<dialog id="report" aria-labelledby="report-title">
+  <form id="report-form">
+    <h2 id="report-title" tabindex="-1" autofocus>Report a blocked spot</h2>
+    <p class="spot"><label>Mile <input id="report-mile" type="number" min="0" step="any" inputmode="decimal" required></label> <span id="report-line"></span> <small id="report-near"></small></p>
+    <fieldset><legend>What is in the way?</legend><div id="report-kinds"></div></fieldset>
+    <fieldset><legend>Can you get past it?</legend><div class="three">
+      <label class="choice"><input type="radio" name="pass" value="yes" required><span>Yes</span></label>
+      <label class="choice"><input type="radio" name="pass" value="carry"><span>By carrying</span></label>
+      <label class="choice"><input type="radio" name="pass" value="no"><span>No</span></label></div></fieldset>
+    <p id="report-seen"><label>Seen on <input id="report-day" type="date" required></label></p>
+    <p class="small">Only report what you have seen yourself. Everyone can see the place and the day right away, but not who sent it.</p>
+    <div class="row"><button>Send</button> <button type="button" class="shut link">Cancel</button></div>
+  </form>
+</dialog>
 <dialog id="terms" class="text" aria-labelledby="terms-title">
   <h2 id="terms-title" tabindex="-1" autofocus>Terms and conditions</h2>
   <p class="small">Last changed December 28, 2026</p>
@@ -162,6 +177,9 @@
   <p>A train can come on any track, at any time and from either direction, also on track that looks abandoned or that this map shows as out of service. Trains can be quiet and cannot stop quickly. Do not go on any track without the railroad’s permission.</p>
   <h3>It can be wrong</h3>
   <p>Lines, rails, bridges, tunnels, crossings, owners and heights come from public sources. They can be wrong, missing or out of date, and some are decades old. Possible trouble spots are estimates that nobody has checked. A place without one can still be blocked or dangerous.</p>
+  <h3>What riders report</h3>
+  <p>Reports about blocked spots come from other people. Nobody checks them before they are on the map, so they can be wrong, out of date or missing. A report that someone got past a spot does not mean that you can.</p>
+  <p>Only report what you have seen yourself. Do not go on a line to look for something to report. Everyone can see and use what you report. We can take any report off the map, and we can stop taking reports.</p>
   <h3>On the line</h3>
   <p>A phone’s position can be off by hundreds of feet, its battery can run out, and what the map says is ahead can be wrong or incomplete. Do not look at the phone while you ride: stop first. Plans, distances and times are estimates and not advice.</p>
   <p>Old track, bridges and tunnels can fail without warning. You are responsible for your own safety and choices, and for the rules that apply where you are. In an emergency, call 911. For an emergency at a railroad crossing, call the number on the blue sign there.</p>
@@ -179,8 +197,13 @@
   <p>This map has no accounts, no ads, no cookies and no tracking.</p>
   <h3>What stays on your device</h3>
   <p>These are kept in your browser or in the app on your phone, and are not sent to us: your plans and riding speed, the rides that you record, the maps that you save, lines that you turned around, and settings such as dark mode. To remove them, delete them in the map or clear this site’s data in your browser. If you delete the app, they are gone.</p>
+  <h3>When you report a blocked spot</h3>
+  <p>Nothing about you is in a report, and you do not have to sign in. It has the place, what is in the way, whether you could get past, and the day. <b>Everyone can see it.</b> If you say that someone else’s report is still there, gone or not true, everyone sees how many people said so, and the last day on which someone saw it.</p>
+  <p>The first time that you send something, your browser makes up a number. Our server keeps this number only scrambled, and differently for each report. That way you can take back your own report and nobody can answer twice, and what we keep does not show which reports came from the same person.</p>
+  <p>Like any website, our server sees your internet address. It uses it only to keep one visitor from sending too much or answering as several people, and does not write it down.</p>
+  <p>Your browser keeps the number, which reports are yours, what you said about others, the last list of reports, and what still waits for service. A report goes off the map a year after someone last said that the trouble is there. You can take yours back before that. If others have seen the same thing, it stays until one more person says that it is gone.</p>
   <h3>Your location</h3>
-  <p>The map uses your location only in ride mode and when you tap <i>Find lines near me</i>, and only if you allow it. It stays on your phone. It is kept only while you record a ride. A recorded ride has the places where you were, with times.</p>
+  <p>The map uses your location only in ride mode and when you tap <i>Find lines near me</i>, and only if you allow it. It stays on your phone, unless you send a report from ride mode: that has the place where you are, on the line. Your location is kept only while you record a ride. A recorded ride has the places where you were, with times.</p>
   <h3>What others can see</h3>
   <ul>
     <li><b>Map pictures</b> come from the US Geological Survey and from Amazon Web Services. As with any website, they can see your internet address and which parts of the map you load. While the map follows you in ride mode, those are the parts around you. Pictures that you saved before are not loaded again.</li>

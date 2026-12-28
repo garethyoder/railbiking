@@ -1,5 +1,5 @@
 "use strict";
-const { test, expect } = require("@playwright/test");
+const http = require("node:http"), { test, expect } = require("@playwright/test");
 const { open, reload } = require("./helpers.js");
 const toMap = (page) => page.evaluate(() => app.setPanel(false));
 // What Chrome sends when it is ready to install a page. The simulated one never does so by itself.
@@ -58,4 +58,36 @@ test("\"Not now\" is remembered, and the Saved page still offers it", async ({ p
   await page.click('#tabs [data-tab="saved"]');
   await expect(page.locator("#saved .card .main")).toBeVisible();
   expect(errors).toEqual([]);
+});
+
+// The map as it is on the web, where sw.js has the version in it and the map opens from what the phone keeps.
+async function publish(from) {
+  const map = { version: "0.0.1" }, server = http.createServer(async (ask, reply) => {
+    const got = await fetch(new URL(ask.url, from)), body = Buffer.from(await got.arrayBuffer());
+    reply.writeHead(got.status, { "Content-Type": got.headers.get("content-type"), "Cache-Control": "no-cache" });
+    reply.end(ask.url.startsWith("/sw.js") ? body.toString().replace('VERSION = "dev"', `VERSION = "${map.version}"`) : body);
+  });
+  await new Promise((ready) => server.listen(0, "127.0.0.1", ready));
+  return Object.assign(map, { url: `http://127.0.0.1:${server.address().port}/`, close: () => { server.close(); server.closeAllConnections(); } });
+}
+test("a new version is offered to those who have an older one, and nobody else", async ({ page, baseURL }) => {
+  const map = await publish(baseURL), toast = page.locator("#toast"), kept = () => page.evaluate(() => caches.keys());
+  try {
+    const errors = await open(page, { path: map.url }), look = () => page.evaluate(() => navigator.serviceWorker.getRegistration().then((reg) => reg.update()).then(() => {}));
+    await page.waitForFunction(() => navigator.serviceWorker.controller?.state === "activated" && app.map.loaded());
+    await expect(toast).toBeHidden(); // this is the first visit
+    expect(await kept()).toEqual(["railbike-mapper-0.0.1"]);
+    await look();
+    await expect(toast).toBeHidden(); // nothing new yet
+    map.version = "0.0.2";
+    await look();
+    await expect(toast).toContainText("A new version of this map is ready.");
+    expect((await kept()).sort()).toEqual(["railbike-mapper-0.0.1", "railbike-mapper-0.0.2"]);
+    await Promise.all([page.waitForEvent("load"), toast.getByRole("button", { name: "Update" }).tap()]);
+    await page.waitForFunction(() => window.app?.rider);
+    await expect(page.locator("#line-name")).toHaveText("Irvona Branch");
+    await expect.poll(kept).toEqual(["railbike-mapper-0.0.2"]);
+    await expect(toast).toBeHidden();
+    expect(errors).toEqual([]);
+  } finally { map.close(); }
 });

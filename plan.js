@@ -3,7 +3,7 @@
 // on the ground, so that turning a line around, or newer map data, does not move them.
 window.planner = function ({ app, say, onChange }) {
   const { map, page, state, lines, byId, shape, collection, pointPopup, phone } = app;
-  const { ahead, store, measure, el: h } = window, { keyOf, turnMile, turned, tell, STATUS, n: number } = window.model, { mi, miles, count } = page;
+  const { ahead, store, measure, el: h } = window, { keyOf, turnMile, turned, tell, mark, STATUS, n: number } = window.model, { mi, miles, count } = page;
   const MOST = 20, USUAL = 6; // stops in a plan, and miles an hour until someone sets their own
   const button = (text, what, className = "") => { const b = h("button", { type: "button", className }, text); b.addEventListener("click", what); return b; };
   // A button that asks once more before it does something that cannot be undone.
@@ -145,7 +145,7 @@ window.planner = function ({ app, say, onChange }) {
   const facts = (d) => `${miles(d.miles)}, about ${ahead.time(d.hours)}${d.up === null ? "" : d.up < 10 ? ", no climb" : `, ${number(d.up)} ft up`}`;
   const all = (parts) => ({ miles: parts.reduce((s, p) => s + p.miles, 0), hours: parts.reduce((s, p) => s + p.hours, 0), up: parts.some((p) => p.up === null) ? null : parts.reduce((s, p) => s + p.up, 0) });
   function onTheWay({ left, sure, guesses, main }) {
-    const live = left.live ?? 0, bare = (left.bare ?? 0) + (left.trail ?? 0) + (left.gone ?? 0), known = sure.slice(0, 4).map((s) => `Mile ${mi(s.mile)}: ${tell(s.p).title}`), more = sure.length - known.length;
+    const live = left.live ?? 0, bare = (left.bare ?? 0) + (left.trail ?? 0) + (left.gone ?? 0), known = sure.slice(0, 4).map((s) => `Mile ${mi(s.mile)}: ${tell(s.p).title}${mark(s.p)}`), more = sure.length - known.length;
     return [
       live >= 0.02 && h("p", { className: "alert stop" }, `${STATUS.live.name} on ${miles(live)} of it. Stay off that part.`),
       bare >= 0.05 && h("p", { className: "alert" }, `The rails are probably gone on ${miles(bare)} of it.`),
