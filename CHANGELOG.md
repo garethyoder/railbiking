@@ -9,6 +9,26 @@ list of lines. Versions are major.minor.patch, as in [Semantic Versioning](https
 
 0 as the first number means that it has not been tried on real phones yet.
 
+## 0.2.0 - 2026-12-28
+
+### Added
+- *Plan* a ride on a line: where you start, stop, turn around and stay the night, with the miles, the climb and the time for
+  your own speed, and a warning about trains, missing rails and known trouble on the way
+- A plan goes to a phone with a link or a QR code
+- On a phone, buttons at the bottom for *Lines*, *Ride*, *Plan* and *Saved*
+- *Ride* follows you by GPS: how far it is to trouble, the next road and your next stop, and what else lies ahead. The map
+  turns with the line
+- A warning before track with trains, a bridge that is gone, trouble and main roads, and when you leave the line
+- *Find lines near me*
+- *Record* keeps the way you rode, and gives it to other apps as a GPX file
+- *Save for offline* keeps the map of a line, or of a part of it, for places without service
+- The map goes on a phone's home screen and opens like an app, also without service
+- Plans and rides fit in a file, to keep them safe or to move them to another phone
+- A practice ride, to try all of this at home
+
+### Changed
+- On a phone, the map of the state fits above the list, and fills the screen when the list is closed
+
 ## 0.1.0 - 2026-12-28
 
 ### Added

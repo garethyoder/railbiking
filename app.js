@@ -7,8 +7,8 @@
   const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const [west, south, east, north] = window.STATE.box, WHOLE = [[west, south], [east, north]];
 
-  // What the parts that only a phone has want to be told or asked.
-  const hooks = { letGo() {}, turning: () => false, goal: () => null, extras: () => [], chartHome: () => null, onSelect() {}, onTurn() {}, cover: () => null, tapped: () => false };
+  // What the pages for planning and riding want to be told or asked. phone.js fills this in.
+  const hooks = { letGo() {}, turning: () => false, acts: () => [], extras: () => [], chartHome: () => null, onSelect() {}, onTurn() {}, cover: () => null, mine() {}, plan() {}, arrive() {} };
   const state = { on: new Set(ORDER), selected: null, stretch: null, is3d: false, orbiting: false };
 
   // ---------- points ----------
@@ -73,14 +73,16 @@
   const look = () => ({ ...LOOKS[document.documentElement.dataset.look], ...(overPhoto() ? PHOTO : {}) });
 
   // ---------- map ----------
-  const USGS = "https://basemap.nationalmap.gov/arcgis/rest/services/", CREDIT = 'Maps: <a href="https://www.usgs.gov/programs/national-geospatial-program/national-map">USGS The National Map</a>';
-  const raster = (name) => ({ type: "raster", tiles: [`${USGS}${name}/MapServer/tile/{z}/{y}/{x}`], tileSize: 256, maxzoom: 16, attribution: CREDIT });
+  // Pictures that can be saved go through offline.js, which looks on the phone first.
+  maplibregl.addProtocol("kept", window.offline.tile);
+  const CREDIT = 'Maps: <a href="https://www.usgs.gov/programs/national-geospatial-program/national-map">USGS The National Map</a>';
+  const raster = (name) => ({ type: "raster", tiles: [`kept://${name}/{z}/{x}/{y}`], tileSize: 256, maxzoom: 16, attribution: CREDIT });
   // The USGS roads service draws each tile on request. The numbers are its road and road-label layers.
   const roads = {
     type: "raster", tileSize: 512, maxzoom: 17, attribution: CREDIT,
     tiles: ["https://carto.nationalmap.gov/arcgis/rest/services/transportation/MapServer/export?bbox={bbox-epsg-3857}&bboxSR=3857&imageSR=3857&size=512,512&dpi=96&format=png32&transparent=true&layers=show:2,3,8,9,16,17,18,19,20,21,22,29,30,31,32,33,35&f=image"],
   };
-  const dem = () => ({ type: "raster-dem", tiles: ["https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png"], encoding: "terrarium", tileSize: 256, maxzoom: 14, attribution: '<a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md">Terrain Tiles</a>' });
+  const dem = () => ({ type: "raster-dem", tiles: ["kept://terrain/{z}/{x}/{y}"], encoding: "terrarium", tileSize: 256, maxzoom: 14, attribution: '<a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md">Terrain Tiles</a>' });
 
   const ROUND = { "line-join": "round", "line-cap": "round" }, FLAT = { "line-join": "round" };
   const grow = (a, b, c, d = 1) => ["interpolate", ["linear"], ["zoom"], 6, a * d, 9, b * d, 13, c * d];
@@ -124,7 +126,7 @@
       style: {
         version: 8,
         sources: {
-          satellite: raster("USGSImageryOnly"), topo: raster("USGSTopo"), roads, dem: dem(), shade: dem(),
+          satellite: raster("satellite"), topo: raster("topo"), roads, dem: dem(), shade: dem(),
           state: { type: "geojson", data: shape("MultiLineString", window.OUTLINES[window.STATE.id] ?? []) },
           states: { type: "geojson", data: shape("MultiLineString", window.OUTLINES.all) },
           counties: { type: "geojson", data: shape("MultiLineString", (places?.borders ?? []).map(unpack)) },
@@ -329,18 +331,35 @@
     if (corrected) map.easeTo({ center, duration: calm ? 0 : 300 }); else map.easeTo({ duration: 0, freezeElevation: true }, { settled: true });
   });
   const cameraFor = (bounds) => map.cameraForBounds(bounds, { padding: padding(), maxZoom: 15 });
-  function moveTo(bounds) {
+  function moveTo(bounds, now = calm) {
     stopOrbit();
     hooks.letGo();
-    map.easeTo({ ...cameraFor(bounds), pitch: state.is3d ? 62 : 0, bearing: state.is3d ? map.getBearing() || -20 : 0, duration: calm ? 0 : 1400 });
+    map.easeTo({ ...cameraFor(bounds), pitch: state.is3d ? 62 : 0, bearing: state.is3d ? map.getBearing() || -20 : 0, duration: now ? 0 : 1400 });
   }
+  // Until someone moves the map, the state fills whatever a phone's sheet leaves free of it.
+  let untouched = true;
+  map.on("movestart", (e) => { if (e.originalEvent) untouched = false; });
+  const settle = (now) => { if (phone.matches && untouched && !state.selected) moveTo(WHOLE, now); };
   function goTo(spot, zoom = 12, lower = 0) {
+    untouched = false;
     stopOrbit();
     hooks.letGo();
     flight.pause();
     const { top, bottom, left, right } = padding();
     map.easeTo({ center: spot, zoom: Math.max(map.getZoom(), zoom), offset: [(left - right) / 2, (top - bottom) / 2 + lower], duration: calm ? 0 : 900 });
   }
+  // Someone who turns a phone on its side gets another shape of map. What was in the middle of it stays there.
+  const free = () => { const { top, bottom, left, right } = padding(); return [(left - right) / 2, (top - bottom) / 2]; };
+  let middle = null;
+  map.on("moveend", () => {
+    if (!phone.matches || hooks.turning()) return;
+    const { width, height } = $("map").getBoundingClientRect(), [x, y] = free();
+    middle = map.unproject([width / 2 + x, height / 2 + y]);
+  });
+  matchMedia("(orientation: portrait)").addEventListener("change", () => {
+    const center = middle;
+    if (phone.matches && center && !flight.on && !hooks.turning()) map.once("resize", () => requestAnimationFrame(() => map.easeTo({ center, offset: free(), duration: 0 })));
+  });
   const home = () => (state.stretch ? boundsOf(state.stretch) : state.selected ? byId.get(state.selected).bounds : WHOLE);
   function set3d(on) { flight.end(); showTerrain(on); moveTo(home()); }
   function showTerrain(on) {
@@ -450,6 +469,7 @@
     onHover: (at) => { if (flight.on) return; if (at) here.setLngLat(at).addTo(map); else here.remove(); },
     onGo: (at, mile) => { if (flight.on) flight.seek(mile); else goTo(at); },
     onFly: (from, to) => whenReady(() => fly(from, to)),
+    onPlan: () => hooks.plan(),
     // On a phone the point goes low in what is left of the map, so that there is room above it for what we say about it.
     onPoint: (p) => { turnOn(p); goTo(p.at, 15, phone.matches ? 90 : 0); showPoint(p); },
     onShare: (line) => window.share.open(line),
@@ -460,6 +480,7 @@
     if (id && !byId.has(id)) id = null;
     if (id !== state.selected) { flight.end(); state.stretch = null; here.remove(); closePopup(); }
     state.selected = id;
+    if (id) untouched = false;
     document.body.classList.toggle("has-line", Boolean(id));
     page.show(id);
     $("browse").hidden = Boolean(id);
@@ -476,13 +497,13 @@
   let listOpen = true, sliding = null; // sliding ends the animation at once
   let listButton = 101; // how wide the button for the list is on the map: its words, and 14 pixels on each side
   function writeListButton() {
-    const go = $("toggle-panel"), what = state.selected ? "details" : "list", words = document.createRange();
+    const go = $("toggle-panel"), what = document.body.dataset.tab === "plan" ? "Plan" : state.selected ? "Line details" : "Line list", words = document.createRange();
     go.setAttribute("aria-expanded", listOpen);
-    go.setAttribute("aria-label", listOpen ? `Hide ${what}` : `Line ${what}`);
-    go.textContent = phone.matches ? (listOpen ? "Show the map" : `Show the ${what}`) : listOpen ? "« Hide" : `» Line ${what}`;
+    go.setAttribute("aria-label", listOpen ? `Hide ${what.toLowerCase()}` : what);
+    go.textContent = listOpen ? "« Hide" : `» ${what}`;
     words.selectNodeContents(go);
-    const wide = words.getBoundingClientRect().width;
-    if (listOpen || !wide || phone.matches) return;
+    const wide = words.getBoundingClientRect().width; // 0 on a phone, which has a bar at the bottom instead
+    if (listOpen || !wide) return;
     listButton = Math.ceil(wide) + 28;
     document.body.style.setProperty("--list-button", `${listButton}px`);
   }
@@ -503,7 +524,7 @@
       if (moved && !phone.matches && !flight.on && !map.isMoving()) map.panBy([moved / 2, 0], { duration: 0 });
       if (moved && ready) map.redraw();
     };
-    if (!slide) return fit();
+    if (!slide) { fit(); settle(); return; }
     const how = { duration: 200, easing: "ease-out", fill: "both" }, box = $("layers"), from = box.getBoundingClientRect().left;
     if (!open) fit();
     body.classList.add("sliding");
@@ -575,11 +596,11 @@
   $("dark").addEventListener("change", (e) => {
     const name = e.target.checked ? "dark" : "light";
     setLook(name);
-    try { localStorage.setItem("look", name); } catch { /* it then lasts until the page is closed */ }
+    try { localStorage.setItem("railbike-look", name); } catch { /* it then lasts until the page is closed */ }
   });
   matchMedia("(prefers-color-scheme: dark)").addEventListener("change", (e) => {
     let chosen = null;
-    try { chosen = localStorage.getItem("look"); } catch { /* nothing was kept */ }
+    try { chosen = localStorage.getItem("railbike-look"); } catch { /* nothing was kept */ }
     if (!chosen) setLook(e.matches ? "dark" : "light");
   });
   $("mode").addEventListener("click", () => whenReady(() => set3d(!state.is3d)));
@@ -639,8 +660,7 @@
     if (p.link) acts.append(outside(p.kind === "tour" ? "Their website" : "Read more", p.link));
     if (p.kind === "tour" || (p.kind === "crossing" && p.size < 2)) acts.append(outside("Driving directions", `https://www.google.com/maps/dir/?api=1&destination=${lat},${lon}`));
     if (p.kind === "crossing" && p.size < 2) acts.append(outside("Street View", `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${lat},${lon}`));
-    const goal = phone.matches && hooks.goal(p);
-    if (goal) acts.prepend(goal);
+    acts.prepend(...hooks.acts(p));
     const mile = p.mile === null || !line ? null : page.mi(window.model.turnMile(line.id, p.mile));
     const el = h("div", {}, h("b", {}, title), title.toLowerCase().includes(kind.name.toLowerCase()) || p.kind === "tour" ? null : h("p", { className: "kind" }, kind.name), kind.guess && h("p", { className: "alert" }, "This is an estimate. Nobody has checked it."), h("p", { className: "note" }, said.join(" ")),
       line && h("p", { className: "far" }, mile === null ? `On a side track of the ${line.name}` : `Mile ${mile} of the ${line.name}${p.status ? `, ${STATUS[p.status].name.toLowerCase()}` : ""}`), acts);
@@ -664,10 +684,9 @@
   });
   map.on("mouseout", () => { popup.remove(); if (!flight.on) page.hover(null); });
   map.on("click", (e) => {
-    if (hooks.tapped(e)) return;
     const own = mineAt(e.point), p = !own && pointAt(e.point);
     if (!p) closePopup();
-    if (own) return hooks.mine?.(own.properties);
+    if (own) return hooks.mine(own.properties);
     if (p) {
       if (phone.matches) goTo(p.at, 0, 90);
       showPoint(p);
@@ -696,22 +715,37 @@
   addEventListener("online", () => { for (const id of failed) map.refreshTiles?.(id); failed.clear(); showStatus(); });
 
   // ---------- the start ----------
-  const wanted = () => { const [code, id] = location.hash.slice(1).split("/"); return code === window.STATE.id && byId.has(id) ? id : null; };
+  // An address can open a line, and bring a plan for it: #pa/irvona-branch/plan/...
+  function wanted() {
+    let address = location.hash.slice(1);
+    try { address = decodeURIComponent(address); } catch { /* it is damaged, but the line may still be right */ }
+    const [code, id, what, plan] = address.split("/");
+    return code === window.STATE.id && byId.has(id) ? { id, plan: what === "plan" ? plan : null } : {};
+  }
   addEventListener("hashchange", () => {
     const code = location.hash.slice(1).split("/")[0];
     if (code && code !== window.STATE.id && window.STATES.some((s) => s.id === code)) return location.reload();
-    const id = wanted();
-    if (id && id !== state.selected) select(id, true);
+    const { id, plan } = wanted();
+    if (!id) return;
+    if (id !== state.selected) select(id, true); else history.replaceState(null, "", plain(id));
+    if (plan) hooks.arrive(id, plan);
   });
   // With more than one state, the name turns into a choice. The page then starts again, because every state has its own files.
   if (window.STATES.length > 1) {
     const choice = h("select", { id: "state-choice", ariaLabel: "State" }, window.STATES.map((s) => h("option", { value: s.id, selected: s === window.STATE }, s.name)));
-    choice.addEventListener("change", () => { try { localStorage.setItem("state", choice.value); } catch { /* the address has it too */ } location.hash = choice.value; });
+    choice.addEventListener("change", async () => {
+      const { value } = choice;
+      // With no service, only a state that this phone has shown before can open. A page from a folder has all of them.
+      const there = location.protocol === "file:" || await fetch(`data/${value}/lines.js`).then((reply) => reply.ok, () => false);
+      if (!there) { choice.value = window.STATE.id; return window.app.say("That state did not load. Check your connection and try again."); }
+      try { localStorage.setItem("railbike-state", value); } catch { /* the address has it too */ }
+      location.hash = value;
+    });
     $("state-name").replaceChildren(choice);
   } else $("state-name").textContent = window.STATE.name;
-  setPanel(!phone.matches || !wanted());
-  drawList();
-  window.app = { map, page, state, lines, byId, points, phone, calm, hooks, flight, select, goTo, moveTo, setPanel, set3d, whenReady, placeChart, showPoint, turnOn, shape, collection, pointPopup, icon, redraw, drawPoints, plain, cover, get listOpen() { return listOpen; } };
   const first = wanted();
-  if (first) { select(first); map.jumpTo(cameraFor(byId.get(first).bounds)); }
+  setPanel(!phone.matches || !first.id);
+  drawList();
+  window.app = { map, page, state, lines, byId, points, phone, calm, hooks, flight, select, goTo, moveTo, settle, setPanel, set3d, whenReady, placeChart, showPoint, turnOn, shape, collection, pointPopup, icon, redraw, drawPoints, plain, cover, brought: first.plan, get listOpen() { return listOpen; } };
+  if (first.id) { select(first.id); map.jumpTo(cameraFor(byId.get(first.id).bounds)); }
 }

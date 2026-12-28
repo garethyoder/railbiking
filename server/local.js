@@ -1,7 +1,7 @@
 "use strict";
 // Runs the map on this computer: `npm start`, then open http://localhost:8080. Nobody else can reach it.
 const http = require("node:http"), fs = require("node:fs"), path = require("node:path");
-const root = path.join(__dirname, ".."), PORT = Number(process.env.PORT ?? 8080);
+const root = path.join(__dirname, ".."), PORT = Number(process.argv[2] ?? process.env.PORT ?? 8080);
 const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".svg": "image/svg+xml", ".png": "image/png", ".json": "application/json", ".webmanifest": "application/manifest+json" };
 // What belongs to the site: files next to index.html, but not those for npm and the tests, and these folders.
 const FOLDERS = ["data", "icons", "vendor"], OWN = /^(package.*\.json|playwright\.config\.js)$/;
@@ -25,7 +25,7 @@ const server = http.createServer((ask, reply) => {
   fs.createReadStream(file).pipe(reply);
 });
 server.on("error", (error) => {
-  console.error(error.code === "EADDRINUSE" ? `Something else already uses port ${PORT}. Stop it, or choose another port, for example: PORT=8081` : error.message);
+  console.error(error.code === "EADDRINUSE" ? `Something else already uses port ${PORT}. Stop it, or choose another port: npm start -- 8081` : error.message);
   process.exit(1);
 });
 server.listen(PORT, "127.0.0.1", () => console.log(`Railbike Mapper is at http://localhost:${PORT}\nPress Ctrl+C to stop it.`));

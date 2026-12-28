@@ -31,13 +31,22 @@ window.model = (() => {
   });
   const byId = new Map(lines.map((line) => [line.id, line]));
 
+  // What is kept on a device says which state a line is in, because it can have things for several.
+  const keyOf = (id) => `${code}/${id}`, lineOf = (key) => (String(key).startsWith(`${code}/`) ? byId.get(key.slice(code.length + 1)) : undefined);
+
   // Miles in the data files run from the west, or from the south. A line that is turned around counts from its other end.
-  const turned = new Set(), routes = new Map();
+  // It stays that way on this device, so that a mile someone wrote down is still right tomorrow.
+  const flipped = () => window.store?.read("turned", []) ?? [];
+  const turned = new Set(flipped().map(lineOf).filter(Boolean).map((l) => l.id)), routes = new Map();
   function routeOf(id) {
     if (!routes.has(id)) routes.set(id, makeRoute(byId.get(id), feet[id]?.map(numbers), turned.has(id)));
     return routes.get(id);
   }
-  function turn(id) { if (!turned.delete(id)) turned.add(id); routes.delete(id); }
+  function turn(id) {
+    if (!turned.delete(id)) turned.add(id);
+    routes.delete(id);
+    window.store?.write("turned", [...flipped().filter((key) => !lineOf(key)), ...[...turned].map(keyOf)]);
+  }
   // A mile from the data files, on the line as it is counted now. And back: it is the same sum.
   const turnMile = (id, mile) => (mile !== null && turned.has(id) ? routeOf(id).miles - mile : mile);
 
@@ -124,5 +133,5 @@ window.model = (() => {
     return { title: "Trees or brush over the track", said: [`They hide the track for about ${about(p.feet)} in the aerial photo of ${month(p.photo)}.`] };
   }
 
-  return { state: data.state, date: data.date, STATUS, ORDER, KINDS, lines, byId, points, pointsOf, boundsOf, routeOf, turn, turnMile, turned, tell, n, list, about, places: window.RAIL_PLACES?.[code] };
+  return { state: data.state, date: data.date, STATUS, ORDER, KINDS, lines, byId, points, pointsOf, boundsOf, keyOf, lineOf, routeOf, turn, turnMile, turned, tell, n, list, about, places: window.RAIL_PLACES?.[code] };
 })();

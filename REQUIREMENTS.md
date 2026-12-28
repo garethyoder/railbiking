@@ -60,8 +60,8 @@ computer or phone, and carry an iPhone or an Android phone along the line, often
 
 | ID | Requirement | Status | Asked |
 | --- | --- | --- | --- |
-| T1 | People can plan a trip with their phone | Planned | 2026-12-27 |
-| T2 | People can track their trip with their phone | Planned | 2026-12-27 |
+| T1 | People can plan a trip with their phone | Check on a phone | 2026-12-27 |
+| T2 | People can track their trip with their phone | Check on a phone | 2026-12-27 |
 
 ### Sharing and reports
 
@@ -93,7 +93,10 @@ Open the map with `npm start` and go through this before a change counts as done
 | M4 | Zoom in on the Irvona Branch and click some signs | Each says what it is, and nothing is called safe |
 | M5 | Open *Trouble* on its page | Estimates are in a dashed box of their own |
 | M6 | Switch on *Dark mode*, and open the map again | It is still dark |
-| M7 | Press *3D view*, then *Fly over the line in 3D* on a line's page | It has hills, and the camera follows the line to its end |
+| M7 | Press *3D view*, then *Fly over in 3D* on a line's page | It has hills, and the camera follows the line to its end |
+| T1 | Press *Plan* on a line's page, add two stops, and choose *Stay the night here* at the first one | It has two days, with miles, climb and time, and flags on the map |
+| T1 | Press *Send this plan to a phone* and open the link in another browser | The same plan opens there |
+| T2 | In a narrow window, open *Saved* and start the practice ride | The map follows the line, and the three numbers count down |
 | S1 | Press *Share* on a line's page and open the link | The same line opens |
 | D3, D4 | Look under the list of lines | Terms, privacy policy and the version are there |
 
@@ -101,6 +104,12 @@ What a real phone has to show before *Check on a phone* becomes *Built*, once on
 
 | For | Do this | It passes when |
 | --- | --- | --- |
+| T1 | Hold your finger on a line and tap *Stop here* | The stop is on the map and under *Plan* |
+| T1 | Point the camera at the code of a plan on a computer | The plan opens on the phone |
+| T2 | Add the map to the home screen, save a line there, and switch on airplane mode | The map opens from its icon, and shows the line in detail |
+| T2 | Start *Ride* outside and move along a line, or a road beside it | The blue dot is where you are, and the map turns with the line |
+| T2 | Record for an hour with the screen on | The miles are right, and it is clear how much battery it took |
+| T2 | Lock the phone for a minute while recording, then go on | The recording goes on, with a gap |
 | S1 | Press *Share* | The phone's own share menu opens, and the link that it sends opens the map |
 
 ## Decided while building
@@ -133,7 +142,20 @@ Nobody asked for these in so many words. Say so if one is wrong, and it changes.
 - **The kinds of line can be told apart by people who cannot tell red from green** (M3), and each has a pattern of its own.
 - **A link can open one line** (S1). Nothing else is in it. As long as the map is only on this computer, the box says that the
   link works for nobody else.
-- **Delaware was built too, as a test, and is not on the map** (M2).
+- **Delaware was built too, as a test, and is not on the map** (M2). As soon as there are two states, people choose one above the
+  list of lines.
+- **A plan is a row of stops on one line, in either direction** (T1). *Stay the night here* splits it into days. It takes six
+  miles an hour until someone sets their own speed.
+- **Planning also works on a computer** (T1), because the bigger screen is nicer for it, and the plan goes to the phone.
+- **A plan is not a permission** (T1). Each one says so, and warns about trains, missing rails and known trouble on its way.
+- **Riding needs no compass** (T2). Steel rails disturb it, so the map turns with the line, and works out the direction from how
+  someone moves.
+- **The warnings come a third of a mile ahead** (T2): for trains, bridges that are gone, what mappers wrote down, gates, gaps,
+  breaks in the line, and main roads. Steep hillsides and brush are only in the list.
+- **Someone is off the line at 75 meters** (T2), and only after several readings, because the mapped line and the GPS can both be
+  wrong under trees.
+- **Maps for offline use, the home screen, a backup file, and a practice ride** (T2), as in Backpacking Mapper. Old railroads are
+  often where there is no service.
 - **The version stays below 1.0.0 until the map has been tried on real phones** (D4).
 - **Reports have no free text and no photos** (S2), because they are public at once and nobody checks them first.
 
@@ -145,11 +167,14 @@ Nobody asked for these in so many words. Say so if one is wrong, and it changes.
 - The owner is known for 498 of 3,894 lines (M3).
 - The history comes from 1996 (M3).
 - Trees and brush were only looked for on track that has rails (M5).
+- A web page cannot see the GPS while the phone is locked, so a recording pauses then (T2). Only an app from an app store
+  could go on.
+- The time in a plan leaves out stops and carrying (T1). Nobody can say how long it takes to get around a missing bridge.
 
 ## Still open
 
-- [ ] Try it on a real iPhone and a real Android phone. That needs the map on the web, because phones allow GPS and offline use
-  only with https.
+- [ ] Try it on a real iPhone and a real Android phone (T1, T2, S1). That needs the map on the web, because phones allow GPS and
+  offline use only with https.
 - [ ] Have someone who knows the law read the terms and the privacy policy (D3).
 
 ## Changes
@@ -158,3 +183,4 @@ Nobody asked for these in so many words. Say so if one is wrong, and it changes.
 | --- | --- |
 | 2026-12-27 | Document started, with the first requirements |
 | 2026-12-28 | Version 0.1.0. M1 to M7, S1 and D2 to D5 are built. *Done when*, *Limits* and *Still open* added |
+| 2026-12-28 | Version 0.2.0. T1 and T2 went from *Planned* to *Check on a phone*. Their rows are in *Done when* |

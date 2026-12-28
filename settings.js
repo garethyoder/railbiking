@@ -1,9 +1,9 @@
 "use strict";
 // The version that people see. It is the same as the newest one in CHANGELOG.md, and a test checks that.
-window.VERSION = "0.1.0";
+window.VERSION = "0.2.0";
 // Sharing, the menu in the upper right, the terms and the privacy policy. What the switches do is in app.js.
 {
-  const { map, phone, byId, plain, state } = window.app, $ = (id) => document.getElementById(id), menu = $("settings"), opener = $("settings-open");
+  const { map, phone, byId, plain, state } = window.app, h = window.el, $ = (id) => document.getElementById(id), menu = $("settings"), opener = $("settings-open");
   function show(open) {
     menu.hidden = !open;
     opener.setAttribute("aria-expanded", open);
@@ -17,24 +17,26 @@ window.VERSION = "0.1.0";
   for (const b of document.querySelectorAll("[data-opens]")) b.addEventListener("click", () => { $(b.dataset.opens).showModal(); $(b.dataset.opens).scrollTop = 0; });
   for (const d of document.querySelectorAll("dialog")) d.addEventListener("click", (e) => { if (e.target === d || e.target.classList.contains("shut")) d.close(); });
 
+  // A short message that goes away by itself, unless it asks something.
   let quiet = 0;
-  function say(words) {
+  function say(words, ask = null, what = null) {
+    const away = () => { $("toast").hidden = true; }, button = (text, then, className) => { const b = h("button", { type: "button", className }, text); b.addEventListener("click", () => { away(); then?.(); }); return b; };
     clearTimeout(quiet);
-    $("toast").textContent = words;
+    $("toast").replaceChildren(h("span", {}, words), ...(ask ? [button(ask, what, "main"), button("Not now")] : []));
     $("toast").hidden = false;
-    quiet = setTimeout(() => { $("toast").hidden = true; }, 5000);
+    if (!ask) quiet = setTimeout(away, 5000);
   }
 
   // ---------- sharing ----------
-  // A link opens the map, or one line on it. Nothing else goes along.
+  // A link opens the map, or one line on it, or a plan for that line. Nothing else goes along.
   const HOME = location.href.split("#")[0], local = /^(file:|https?:\/\/(localhost|127\.|\[::1\]))/.test(HOME);
   const box = $("share"), said = $("share-said");
-  async function open(line, url = HOME + (line ? plain(line.id) : ""), what = line ? line.name : "Railbike Mapper", tip = null) {
-    if (phone.matches && navigator.share && !tip) {
-      try { await navigator.share({ title: `${what}${line ? " - Railbike Mapper" : ""}`, url }); return; } catch (error) { if (error.name === "AbortError") return; }
+  async function open(line, { url = HOME + (line ? plain(line.id) : ""), title = line ? `${line.name} - Railbike Mapper` : "Railbike Mapper", tip = `Point a phone’s camera at this code to open ${line ? `the ${line.name}` : "the map"}, or copy the link.` } = {}) {
+    if (phone.matches && navigator.share) {
+      try { await navigator.share({ title, url }); return; } catch (error) { if (error.name === "AbortError") return; }
     }
     const code = window.qr.svg(url);
-    $("share-what").textContent = tip ?? `Point a phone’s camera at this code to open ${line ? `the ${what}` : "the map"}, or copy the link.`;
+    $("share-what").textContent = tip;
     $("share-code").replaceChildren(...(code ? [code] : []));
     $("share-link").href = url;
     $("share-link").textContent = url.replace(/^https?:\/\//, "").slice(0, 160);

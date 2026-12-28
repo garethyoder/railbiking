@@ -1,5 +1,5 @@
 "use strict";
-const zlib = require("node:zlib");
+const zlib = require("node:zlib"), { expect } = require("@playwright/test");
 // Plain tiles, so that the tests do not ask the public map servers for anything.
 function png(r, g, b) {
   const chunk = (type, data) => { const body = Buffer.concat([Buffer.from(type), data]), out = Buffer.alloc(body.length + 8); out.writeUInt32BE(data.length); body.copy(out, 4); out.writeUInt32BE(zlib.crc32(body) >>> 0, body.length + 4); return out; };
@@ -29,10 +29,30 @@ async function open(page, { id = LINE, path = "./" } = {}) {
     };
   }, [GROUND, PAPER].map((b) => b.toString("base64")));
   await page.goto(path + (id ? `#pa/${id}` : ""));
-  await page.waitForFunction(() => window.app?.say);
+  await page.waitForFunction(() => window.app?.rider);
   return errors;
 }
 const idle = (page) => page.evaluate(() => new Promise((done) => { if (app.map.loaded() && !app.map.isMoving()) done(); else app.map.once("idle", () => done()); }));
 // Where a place is on the screen.
 const onScreen = (page, at) => page.evaluate((lnglat) => { const { x, y } = app.map.project(lnglat), box = app.map.getContainer().getBoundingClientRect(); return { x: x + box.left, y: y + box.top }; }, at);
-module.exports = { open, idle, onScreen, LINE };
+// Opens the page again. WebKit calls it an error when a page goes away while the map is still loading, so that comes first.
+async function reload(page) {
+  await page.waitForFunction(() => app.map.loaded());
+  await page.reload();
+  await page.waitForFunction(() => window.app?.rider);
+}
+// With or without a connection, for the page's own requests.
+const service = (page, on) => page.evaluate((yes) => { window.noService = !yes; localStorage.setItem("no-service", yes ? "0" : "1"); }, on);
+// Where someone is, some metres to the side of a mile.
+async function stand(page, mile, aside = 0, accuracy = 8) {
+  const spot = await page.evaluate(([m, off]) => { const [lon, lat] = measure.spotAt(app.page.about(app.rider.id ?? app.state.selected).route, m); return { longitude: lon + off / 85000, latitude: lat }; }, [mile, aside]);
+  await page.context().setGeolocation({ ...spot, accuracy });
+}
+const tile = (page, name) => page.locator(".tile", { hasText: name }).locator("b");
+async function startRide(page, mile) {
+  await stand(page, mile);
+  await page.click('#tabs [data-tab="ride"]');
+  await page.getByRole("button", { name: /^Start: / }).click();
+  await expect(page.locator(".tile")).toHaveCount(3);
+}
+module.exports = { open, reload, idle, onScreen, service, stand, tile, startRide, LINE };

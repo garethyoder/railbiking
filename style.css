@@ -190,7 +190,7 @@ main { display: grid; grid-template-rows: minmax(0, 1fr) auto; height: 100dvh; }
 .maplibregl-popup-anchor-left .maplibregl-popup-tip { border-right-color: var(--field); }
 .maplibregl-popup-anchor-right .maplibregl-popup-tip { border-left-color: var(--field); }
 /* The map library draws its own buttons in black on white. */
-[data-look=dark] :is(#layers, #status, #flight, .list-closed #toggle-panel, #settings, #settings-open, .tip, .maplibregl-popup-content, .maplibregl-ctrl-group) { box-shadow: 0 0 0 1px var(--line), 0 1px 8px #000a; }
+[data-look=dark] :is(#layers, #status, #flight, .list-closed #toggle-panel, #settings, #settings-open, #install, #ride-tools button, .tip, .maplibregl-popup-content, .maplibregl-ctrl-group) { box-shadow: 0 0 0 1px var(--line), 0 1px 8px #000a; }
 [data-look=dark] .maplibregl-ctrl-group { background: var(--field); }
 [data-look=dark] .maplibregl-ctrl-group button + button { border-top-color: var(--line); }
 [data-look=dark] .maplibregl-ctrl-group .maplibregl-ctrl-icon, [data-look=dark] .maplibregl-ctrl-attrib-button { filter: invert(0.9); }
@@ -267,58 +267,190 @@ dialog .row button:not(.link) { min-height: 40px; padding: 0 18px; border: 1px s
 .legal { display: flex; flex-wrap: wrap; align-items: center; gap: 0 14px; margin: 2px 0 0; font-size: 11px; }
 .legal .link { min-height: 24px; font-size: inherit; }
 #settings .legal { display: none; }
-#toast { position: fixed; z-index: 9; left: 50%; bottom: 24px; transform: translateX(-50%); width: max-content; max-width: min(420px, calc(100% - 24px)); padding: 10px 14px; border-radius: 10px; background: var(--ink); color: var(--paper); font-size: 15px; box-shadow: 0 2px 12px #0007; }
+#toast { position: fixed; z-index: 9; left: 50%; bottom: 24px; transform: translateX(-50%); width: max-content; max-width: min(420px, calc(100% - 24px)); display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 10px; background: var(--ink); color: var(--paper); font-size: 15px; box-shadow: 0 2px 12px #0007; }
+#toast button { flex: none; min-height: 40px; padding: 0 12px; border: 1px solid currentColor; border-radius: 6px; background: none; }
+#toast .main { background: var(--paper); color: var(--ink); font-weight: 600; }
+
+/* ---------- the pages for planning, riding and what is saved ---------- */
+#tabs, #ride-top, #ride-tools, #install, .pull { display: none; } /* only a phone has these */
+body:not([data-tab=lines]) :is(#browse, #line) { display: none; }
+.tab { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 14px 16px 20px; font-size: 15px; overflow-wrap: anywhere; }
+.tab h2 { font-size: 21px; line-height: 1.15; margin: 0 0 8px; }
+.tab h3 { font-size: 15px; margin: 18px 0 4px; }
+.tab h4 { font-size: 15px; margin: 6px 0 0; }
+.tab p { margin: 0 0 8px; }
+.tab .small, .tab small { color: var(--soft); font-size: 13px; }
+.tab ul, .tab ol { list-style: none; margin: 0; padding: 0; }
+.tab button:not(.link, .place, .grip), .save button:not(.link), .menu button, #install .main { min-height: 40px; padding: 0 14px; border: 1px solid var(--on); border-radius: 6px; background: var(--field); color: var(--on); font-weight: 600; }
+.tab button.main, .save button.main, .menu button.main, #install .main { border-color: var(--fill); background: var(--fill); color: #fff; }
+.tab .back { display: block; margin: -8px 0 2px; padding-right: var(--in-panel); }
+/* It stays, because the button for the panel is there too. */
+.tab > header { position: sticky; top: -14px; z-index: 1; margin: -14px -16px 10px; padding: 14px 16px 1px; background: var(--paper); border-bottom: 1px solid var(--line); }
+.on-line { color: var(--soft); }
+.acts { display: flex; flex-wrap: wrap; gap: 2px 18px; }
+.tab input[type=number] { width: 84px; height: 40px; padding: 0 8px; border: 1px solid var(--edge); border-radius: 6px; background: var(--field); font-size: 16px; }
+#speed { width: 66px; }
+.start { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0 12px; padding: 8px 0; border-top: 1px solid var(--line); }
+.stops > li { border-top: 1px solid var(--line); padding: 8px 0; }
+.stops > li.done { opacity: 0.65; }
+.stops .alert { font-size: 14px; }
+.leg { padding-left: 12px; border-left: 3px solid var(--edge); }
+.leg p { margin: 0 0 6px; }
+.leg p:last-child { margin: 0; }
+.day h3 { padding-top: 8px; border-top: 2px solid var(--edge); }
+.adding { display: flex; align-items: center; gap: 10px; margin: 4px 0 8px; }
+.adding label { flex: 1; }
+#plan > button:not(.link) { width: 100%; margin-bottom: 8px; }
+.menu { display: grid; gap: 8px; }
+.pack, .card { border-top: 1px solid var(--line); padding: 8px 0; }
+.pack p { margin: 0 0 4px; }
+.pack small { display: block; }
+.pack progress { width: 100%; accent-color: var(--on); }
+.card { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px 8px; background: var(--field); }
+.card .row { font-size: inherit; }
+#line-body .save { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; margin-bottom: 14px; background: var(--field); }
+#line-body .save p:last-child { margin: 0; }
+.save .main { width: 100%; margin-top: 8px; }
+.check-phone dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 3px 12px; margin: 4px 0 10px; font-size: 13.5px; overflow-wrap: anywhere; }
+.check-phone dt { color: var(--soft); }
+.check-phone dd { margin: 0; }
+
+/* ---------- the steps for the home screen of an iPhone ---------- */
+#guide { width: min(400px, calc(100% - 24px)); }
+#guide ol { list-style: none; counter-reset: step; margin: 6px 0 0; padding: 0; }
+#guide li { display: grid; grid-template-columns: 40px 1fr; align-items: center; gap: 12px; margin: 0; padding: 10px 0; border-top: 1px solid var(--line); font-size: 16px; line-height: 1.35; }
+#guide li:first-child { border-top: 0; }
+#guide li > :first-child { justify-self: center; color: var(--on); }
+#guide li img { border-radius: 8px; }
+#guide li small { display: block; color: var(--soft); font-size: 13.5px; }
+#guide li div::before { counter-increment: step; content: counter(step) ". "; font-weight: 700; }
+#guide .shut { width: 100%; min-height: 44px; }
 
 /* ---------- phones ---------- */
 @media (max-width: 900px), (pointer: coarse) {
+  :root { --bar: calc(58px + env(safe-area-inset-bottom)); }
   body, body.no-panel { display: block; --in-panel: 0px; --on-map: 0px; }
   body, main { overscroll-behavior: none; }
-  #map { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+  #map, #tabs, #ride { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
   button { touch-action: manipulation; }
-  #panel { position: fixed; z-index: 5; inset: 40dvh 0 0; height: auto; border: 0; background: var(--paper); border-radius: 12px 12px 0 0; box-shadow: 0 -2px 12px #0005; }
+  #tabs { position: fixed; z-index: 7; inset: auto 0 0; display: grid; grid-template-columns: repeat(4, 1fr); height: var(--bar); padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); background: var(--paper); border-top: 1px solid var(--line); }
+  #tabs button { display: grid; place-content: center; justify-items: center; gap: 1px; border: 0; background: none; font-size: 12.5px; color: var(--soft); }
+  #tabs svg { width: 25px; height: 25px; fill: currentColor; }
+  #tabs [aria-current] { color: var(--on); font-weight: 700; }
+  #toggle-panel, .flying #tabs { display: none; }
+  #toast { bottom: calc(var(--bar) + 10px); }
+
+  #panel { position: fixed; z-index: 5; inset: 40dvh 0 var(--bar); height: auto; border: 0; background: var(--paper); border-radius: 12px 12px 0 0; box-shadow: 0 -2px 12px #0005; }
+  .pull { display: block; width: 44px; height: 5px; margin: -6px auto 9px; border-radius: 3px; background: var(--edge); }
   /* The search, the list, the chart and the text under it scroll as one. */
   #browse, #line { display: block; overflow-y: auto; overscroll-behavior: contain; border-radius: inherit; }
-  #rows, #line-body { overflow: visible; }
-  #rows, #line-body { padding-bottom: 76px; }
+  #rows, #line-body { overflow: visible; padding-bottom: 16px; }
   #line-body th { top: 0; }
-  #browse footer { display: none; }
+  #browse footer, #plan-line { display: none; }
   .chip { min-height: 40px; }
   #list button:not(.link) { min-height: 56px; }
-  .maplibregl-ctrl-bottom-right { bottom: 62px; }
+  .maplibregl-ctrl-bottom-right { bottom: var(--bar); }
   #layers { left: calc(8px + env(safe-area-inset-left)); top: 8px; max-width: calc(100% - 72px); }
   #layers button { min-height: 44px; }
   #flight { position: fixed; top: auto; bottom: calc(10px + env(safe-area-inset-bottom)); left: 10px; right: 10px; }
   .flying .maplibregl-ctrl-bottom-right { bottom: 104px; }
-  .flying #toggle-panel { display: none; }
   .flying #status { top: auto; bottom: 150px; }
   #chart-close, .chart-closed #chart-show { display: none; }
   #profile { border-top: 0; border-bottom: 1px solid var(--line); }
   #line-acts { padding: 10px 12px 4px; }
-  #line-acts button { min-height: 44px; }
+  #line-acts button, .tab button:not(.link, .place, .grip), .save button:not(.link), .menu button { min-height: 44px; }
+  .tab .link, .save .link, .point .link { min-height: 40px; padding: 0 2px; }
+  .tab .link.back { margin: -10px 0 0; }
+  .tab > header { position: static; margin: 0; padding: 0; border: 0; }
+  .tab .check { min-height: 44px; }
+  .tab .check input { width: 22px; height: 22px; }
+  .tab input[type=number] { height: 44px; }
+  .big { width: 100%; min-height: 52px !important; font-size: 17px; margin-bottom: 6px; }
+  .tab .group { margin-top: 12px; }
   #stretch input { width: 62px; font-size: 16px; }
   #drag-hint { display: none; }
   /* The word would cost too much of a small map. It is still read aloud. */
   #settings-open { top: 8px; right: calc(10px + env(safe-area-inset-right)); width: 44px; min-height: 44px; padding: 0; justify-content: center; }
   #settings-open span { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
-  #settings { top: 58px; right: calc(10px + env(safe-area-inset-right)); width: min(300px, calc(100% - 20px)); max-height: calc(100dvh - 80px); font-size: 15px; }
+  #settings { top: 58px; right: calc(10px + env(safe-area-inset-right)); width: min(300px, calc(100% - 20px)); max-height: calc(100dvh - var(--bar) - 70px); font-size: 15px; }
   #settings .check { min-height: 40px; }
   #settings input[type=checkbox] { width: 22px; height: 22px; }
   #settings .legal { display: flex; font-size: 13.5px; } /* the footer of the list is not there on a phone */
   .legal .link { min-height: 40px; }
+  .maplibregl-ctrl-top-right { right: env(safe-area-inset-right); }
+  /* At the top, because the credits, the scale and an open page would cover it further down. */
   #status { top: 62px; left: calc(8px + env(safe-area-inset-left)); right: calc(62px + env(safe-area-inset-right)); width: fit-content; max-width: none; transform: none; }
-  #toggle-panel, .list-closed #toggle-panel { z-index: 7; top: auto; bottom: calc(12px + env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); width: max-content; min-height: 46px; padding: 0 20px; border: 0; border-radius: 23px; background: var(--fill); color: #fff; font-size: 16px; box-shadow: 0 1px 8px #0006; }
+
+  /* The offer for the home screen: only on the open map, and not over a page, a ride, a flyover or a message. */
+  .no-panel[data-tab=lines]:not(.flying):not(:has(#status:not([hidden]))) #install:not([hidden]) { display: block; }
+  #install { position: absolute; z-index: 2; top: 62px; left: calc(8px + env(safe-area-inset-left)); right: calc(62px + env(safe-area-inset-right)); max-width: 400px; border-radius: 8px; padding: 10px 12px 6px; background: var(--paper); box-shadow: 0 1px 6px #0005; font-size: 15px; }
+  :is(#install, .card) p { margin: 0 0 8px; }
+  #install .row { gap: 0 10px; font-size: inherit; }
+  #install .main { min-height: 44px; }
+  #install .link { min-height: 44px; padding: 0 6px; }
+
+  /* Ride mode: three numbers to read at a glance, and the rest under them. */
+  [data-tab=ride] #panel { top: auto; max-height: 56dvh; }
+  .riding[data-tab=ride].no-panel #panel { display: flex; }
+  .riding.no-panel .more { display: none; }
+  body:not(.riding) .grip, .glance:empty { display: none; }
+  #ride:not([hidden]) { display: flex; flex-direction: column; padding: 0 0 8px; }
+  .grip { flex: none; height: 26px; border: 0; background: none; display: grid; place-items: center; }
+  .grip::before { content: ""; width: 44px; height: 5px; border-radius: 3px; background: var(--edge); }
+  .glance { flex: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); padding: 0 8px 8px; }
+  .tile { padding: 0 6px; border-left: 1px solid var(--line); }
+  .tile:first-child { border: 0; }
+  .tile b { display: block; font-size: 25px; line-height: 1.15; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .tile span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; font-size: 13.5px; line-height: 1.25; overflow: hidden; overflow-wrap: break-word; }
+  .glance .wait { grid-column: 1 / -1; margin: 0; padding: 4px 8px; }
+  .more { min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 8px 16px; border-top: 1px solid var(--line); }
+  .more h2 { margin-top: 6px; }
+  .more .where { font-weight: 600; }
+  .more .where small { display: block; font-weight: 400; }
+  .now { display: flex; flex-wrap: wrap; align-items: center; gap: 0 7px; }
+  .more .place { min-height: 52px; border-bottom: 1px solid var(--hair); }
+  .more .place img { width: 26px; height: 26px; }
+  .more .place span { flex: 1; }
+  .more .place strong { text-align: right; font-size: 17px; white-space: nowrap; }
+  .switch { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 12px 0 4px; }
+  .switch small, .more .check small { display: block; }
+  .switch button { flex: none; }
+  .more .end { width: 100%; margin: 8px 0; }
+  #ride-chart { margin: 12px -16px 0; }
+  #ride-chart #profile { border-top: 1px solid var(--line); }
+  #ride-chart .tip { display: none; }
+
+  #ride-top { position: absolute; z-index: 2; top: 58px; left: calc(8px + env(safe-area-inset-left)); right: calc(58px + env(safe-area-inset-right)); display: grid; gap: 6px; pointer-events: none; }
+  #ride-top > div { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 8px 12px; border-radius: 8px; background: var(--paper); color: var(--ink); box-shadow: 0 1px 6px #0005; font-size: 15px; pointer-events: auto; }
+  #ride-top span { flex: 1 1 90px; line-height: 1.25; }
+  #ride-top .alert { background: var(--warn); font-weight: 600; }
+  #ride-top :is(.grave, .off) { background: #8c1d18; color: #fff; font-size: 16px; }
+  #ride-top .practice { padding: 5px 8px 5px 12px; gap: 6px; background: #0b57d0; color: #fff; }
+  #ride-top button { min-height: 40px; padding: 0 8px; border: 1px solid currentColor; border-radius: 6px; background: none; font-size: 13.5px; font-weight: 600; }
+  #way-back { width: 28px; height: 28px; }
+  #ride-tools:not([hidden]) { display: grid; justify-items: end; gap: 8px; position: absolute; z-index: 1; top: 134px; right: calc(10px + env(safe-area-inset-right)); }
+  #ride-tools button { min-height: 44px; border: 0; border-radius: 22px; background: var(--paper); box-shadow: 0 1px 6px #0005; font-weight: 700; padding: 0 16px; color: var(--on); }
+  #ride-tools #north { width: 44px; padding: 7px; }
+  #north svg { display: block; }
+  #north[aria-pressed=false] { outline: 2px solid var(--edge); }
+  .riding .maplibregl-ctrl-compass { display: none; }
+  .no-panel.riding[data-tab=ride] .maplibregl-ctrl-bottom-right { bottom: var(--cover); }
+  .riding #status { top: 134px; }
+  .me { pointer-events: none; width: 48px; height: 48px; }
+  .me.blind .cone, .me.blind path { display: none; }
 
   .point .maplibregl-popup-content { max-height: calc(100dvh - 90px); overflow-y: auto; }
   @media (orientation: portrait) {
-    body:not(.no-panel) .point .maplibregl-popup-content { max-height: calc(40dvh - 36px); }
+    body:not(.no-panel) .point .maplibregl-popup-content { max-height: calc(40dvh - 40px); }
     /* What is said about a point needs all of the small map that is left over the page. */
     body.telling:not(.no-panel) #layers { visibility: hidden; }
   }
 
   /* On its side, a phone has no height to spare: the page goes beside the map. */
   @media (orientation: landscape) {
-    #panel { inset: 0 auto 0 0; width: min(400px, 46vw); border-radius: 0; padding-left: env(safe-area-inset-left); }
-    body:not(.no-panel) :is(#layers, #status) { left: calc(min(400px, 46vw) + 8px); }
+    #panel, [data-tab=ride] #panel { inset: 0 auto var(--bar) 0; width: min(400px, 46vw); max-height: none; border-radius: 0; padding-left: env(safe-area-inset-left); }
+    .riding[data-tab=ride].no-panel #panel { top: auto; border-radius: 0 12px 0 0; }
+    body:not(.no-panel) :is(#layers, #ride-top, #status) { left: calc(min(400px, 46vw) + 8px); }
     body:not(.no-panel) .maplibregl-ctrl-bottom-left { left: min(400px, 46vw); }
   }
 }

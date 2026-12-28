@@ -53,6 +53,13 @@ are ordinary scripts that share `window`, and `load.js` has their order. npm pac
 | `app.js` | The map, its layers, and the list of lines |
 | `line.js` | A line's page and its chart |
 | `fly.js`, `qr.js`, `settings.js` | Flyover, QR codes, and the settings menu with sharing |
+| `ahead.js` | What lies ahead of a rider, the warnings, and the parts of a plan. Only math, so it is tested without a page |
+| `plan.js` | Plans: the page, the flags, and the text in a link |
+| `ride.js`, `record.js` | Ride mode with GPS, and recorded rides with GPX |
+| `offline.js`, `store.js` | Map pictures kept on the phone, and everything else that is kept there |
+| `backup.js`, `install.js`, `practice.js` | The backup file, the home screen, and the practice ride with the phone check |
+| `phone.js` | The four pages of a phone, touching and swiping, and what was going on when the map was closed |
+| `sw.js` | Opens the map without service |
 | `el.js` | Makes a piece of the page out of names and texts |
 | `server/local.js` | Runs the map on this computer |
 | `data/<state>/` | `lines.js`, `heights.js`, `points.js` and `places.js`, written by the scripts |
@@ -73,6 +80,10 @@ are ordinary scripts that share `window`, and `load.js` has their order. npm pac
   Data files are scripts that set a variable on `window`.
 - **Nothing may be tied to Pennsylvania** outside of `load.js`, `scripts/states/pa.py` and `data/pa/`.
 - **The computer version keeps its layout.** Phone features show only for `(max-width: 900px), (pointer: coarse)`.
+- **A new file goes into `load.js` and `sw.js`.** A test compares the two.
+- **What people saved has to survive.** Plans, rides and maps are on their phones, in the way `store.js` keeps them. Places are
+  kept as spots on the ground and lines by their id, not by miles alone. If you change how something is kept, the new version
+  still has to read the old one, and backup files from before.
 - **All line layers come before the first symbol layer** in `app.js`. One after it makes 3D and the flyover much slower.
 - **What depends on the zoom** is decided by a layer's `minzoom` and `maxzoom` or in `app.js`, because in 3D the zoom in a
   layer's style differs between tiles.
@@ -93,8 +104,9 @@ are ordinary scripts that share `window`, and `load.js` has their order. npm pac
     npm run test:pages
 
 Run both before you commit. `npm test` checks the data, the math and the files, and takes seconds. `npm run test:pages`
-opens the map on a simulated computer, iPhone and Android phone and at eight screen sizes, and takes two minutes. It
-replaces the map pictures with empty ones, so it asks other people's servers for nothing. On a busy computer, run one part
+opens the map on a simulated computer, iPhone and Android phone and at eight screen sizes, and takes five minutes. It
+replaces the map pictures with empty ones, so it asks other people's servers for nothing. It starts the map on port 8133. Set
+`PORT` to run two parts at the same time. On a busy computer, run one part
 at a time: `npx playwright test --project=computer`, or `android`, `iphone` or `sizes`. `WORKERS=1` makes it slower and
 easier on the computer.
 

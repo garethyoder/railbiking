@@ -4,14 +4,17 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#1d4f7c">
+<meta name="apple-mobile-web-app-title" content="Railbike">
+<link rel="manifest" href="manifest.webmanifest">
 <meta name="color-scheme" content="light dark">
-<meta name="description" content="A map of old railroads for railbike riders: where rails are still in place, bridges, tunnels, crossings and possible trouble spots.">
+<meta name="description" content="A map of old railroads for railbike riders: where rails are still in place, bridges, tunnels, crossings and possible trouble spots. With plans, GPS and offline maps for your phone.">
 <link rel="icon" type="image/svg+xml" href="icons/icon.svg">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <script>
   // Before anything is drawn, so that a dark page does not start with a white flash.
   {
     let look = null;
-    try { look = localStorage.getItem("look"); } catch { /* nothing was kept */ }
+    try { look = localStorage.getItem("railbike-look"); } catch { /* nothing was kept */ }
     document.documentElement.dataset.look = look ?? (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
   }
 </script>
@@ -19,11 +22,12 @@
 <link rel="stylesheet" href="vendor/maplibre-gl.css">
 <link rel="stylesheet" href="style.css">
 </head>
-<body>
+<body data-tab="lines">
 <button id="toggle-panel" aria-expanded="true" aria-controls="panel"></button>
 <aside id="panel" aria-label="Lines">
   <div id="browse">
     <header>
+      <i class="pull" aria-hidden="true"></i>
       <h1>Railbike Mapper</h1>
       <p class="lead">Old railroads in <span id="state-name">Pennsylvania</span></p>
       <label class="search"><span class="sr">Find a line</span>
@@ -53,6 +57,9 @@
     <div id="line-acts"></div>
     <div id="line-body"></div>
   </article>
+  <section id="ride" class="tab" aria-label="Ride" hidden></section>
+  <section id="plan" class="tab" aria-label="Plan" hidden></section>
+  <section id="saved" class="tab" aria-label="Saved" hidden></section>
 </aside>
 <main>
   <div id="stage">
@@ -94,6 +101,12 @@
       <span id="flight-text"></span>
       <label>Speed <select id="flight-speed"><option value="0.5">½×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option></select></label>
     </section>
+    <div id="ride-top"></div>
+    <section id="install" aria-label="Home screen" hidden></section>
+    <div id="ride-tools" hidden>
+      <button id="north" aria-label="Keep north up" aria-pressed="true"><svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><path d="M12 2l4 10H8z" fill="#c62828"/><path d="M12 22l4-10H8z" fill="#8b968f"/></svg></button>
+      <button id="recenter" hidden>Recenter</button>
+    </div>
     <p id="status" role="status" hidden></p>
   </div>
   <section id="profile" aria-label="Height chart" hidden>
@@ -111,7 +124,24 @@
     <div id="key"></div>
   </section>
 </main>
+<nav id="tabs" aria-label="Main">
+  <button data-tab="lines"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 3 5 21M15.5 3 19 21M7.6 7h8.8M6.8 12h10.4M5.8 17h12.4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>Lines</button>
+  <button data-tab="ride"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5 19 21l-7-4-7 4z"/></svg>Ride</button>
+  <button data-tab="plan"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2.5V21.5M6 4h12l-3 4 3 4H6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"/></svg>Plan</button>
+  <button data-tab="saved"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v11m-4.5-4.5L12 14l4.5-4.5M4 16v4h16v-4" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>Saved</button>
+</nav>
 <div id="toast" role="status" hidden></div>
+<dialog id="guide" aria-labelledby="guide-title">
+  <h2 id="guide-title" tabindex="-1" autofocus>Put this map on your iPhone</h2>
+  <p id="guide-other" class="alert" hidden>These steps are for Safari. Open this page there first.</p>
+  <ol>
+    <li><svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3m-4 4 4-4 4 4M8 10H5v11h14V10h-3"/></svg><div>Tap <b>Share</b>. <small>If you don’t see it, first tap the menu button next to the address, then “Share”.</small></div></li>
+    <li><svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3.5" width="17" height="17" rx="4"/><path d="M12 8v8m-4-4h8"/></svg><div>Scroll down and tap <b>Add to Home Screen</b>. <small>Not in the list? Tap “Edit Actions” at the very bottom to add it.</small></div></li>
+    <li><svg viewBox="0 0 40 24" width="38" height="23" aria-hidden="true"><rect width="40" height="24" rx="12" fill="#34c759"/><circle cx="28" cy="12" r="10" fill="#fff"/></svg><div>Turn on <b>Open as Web App</b>, then tap <b>Add</b>.</div></li>
+    <li><img src="icons/icon-192.png" width="34" height="34" alt=""><div>Open the map from its <b>new icon</b>. <small>Save your maps there. Safari and the app each keep their own.</small></div></li>
+  </ol>
+  <div class="row"><button class="shut">Got it</button></div>
+</dialog>
 <dialog id="share" aria-labelledby="share-title">
   <h2 id="share-title" tabindex="-1" autofocus>Share</h2>
   <p id="share-what"></p>
@@ -133,6 +163,7 @@
   <h3>It can be wrong</h3>
   <p>Lines, rails, bridges, tunnels, crossings, owners and heights come from public sources. They can be wrong, missing or out of date, and some are decades old. Possible trouble spots are estimates that nobody has checked. A place without one can still be blocked or dangerous.</p>
   <h3>On the line</h3>
+  <p>A phone’s position can be off by hundreds of feet, its battery can run out, and what the map says is ahead can be wrong or incomplete. Do not look at the phone while you ride: stop first. Plans, distances and times are estimates and not advice.</p>
   <p>Old track, bridges and tunnels can fail without warning. You are responsible for your own safety and choices, and for the rules that apply where you are. In an emergency, call 911. For an emergency at a railroad crossing, call the number on the blue sign there.</p>
   <h3>No warranty</h3>
   <p>The map is provided as it is, without any promise that it is correct, complete, safe or available. As far as the law allows, the people who make it are not liable for injury, loss or damage from using it or from not being able to use it.</p>
@@ -147,16 +178,16 @@
   <p class="small">Last changed December 28, 2026</p>
   <p>This map has no accounts, no ads, no cookies and no tracking.</p>
   <h3>What stays on your device</h3>
-  <p>Whether you chose light or dark mode is kept in this browser only. To remove it, clear this site’s data in your browser.</p>
+  <p>These are kept in your browser or in the app on your phone, and are not sent to us: your plans and riding speed, the rides that you record, the maps that you save, lines that you turned around, and settings such as dark mode. To remove them, delete them in the map or clear this site’s data in your browser. If you delete the app, they are gone.</p>
   <h3>Your location</h3>
-  <p>The map does not ask for your location.</p>
+  <p>The map uses your location only in ride mode and when you tap <i>Find lines near me</i>, and only if you allow it. It stays on your phone. It is kept only while you record a ride. A recorded ride has the places where you were, with times.</p>
   <h3>What others can see</h3>
   <ul>
-    <li><b>Map pictures</b> come from the US Geological Survey and from Amazon Web Services. As with any website, they can see your internet address and which parts of the map you load.</li>
+    <li><b>Map pictures</b> come from the US Geological Survey and from Amazon Web Services. As with any website, they can see your internet address and which parts of the map you load. While the map follows you in ride mode, those are the parts around you. Pictures that you saved before are not loaded again.</li>
     <li><b>Links</b> open other sites, which have their own policies. Driving directions and Street View send Google Maps the place that you picked.</li>
   </ul>
   <h3>What you choose to share</h3>
-  <p><i>Share</i> passes on the address of this map and the line that is open, to whoever you send it to. Your location is not in it.</p>
+  <p><i>Share</i> passes on the address of this map and the line that is open, to whoever you send it to. <i>Share this plan</i>, or <i>Send this plan to a phone</i> on a computer, adds the places where you start, stop and stay the night, and your riding speed. <i>Share GPX</i> and <i>Save my things</i> make files with your rides or plans, and you choose where they go. Your present location is in none of the links.</p>
   <h3>Changes</h3>
   <p>If this policy changes, so does the date at the top.</p>
   <div class="row"><button class="shut">Close</button></div>

@@ -1,6 +1,6 @@
 "use strict";
 // One line's page in the side panel, and its height chart. app.js owns the map and is told what to show.
-window.linePage = function ({ icon, onPick, onSection, onTurn, onHover, onGo, onPoint, onFly, onShare, extras = () => [] }) {
+window.linePage = function ({ icon, onPick, onSection, onTurn, onHover, onGo, onPoint, onFly, onPlan, onShare, extras = () => [] }) {
   const { STATUS, ORDER, KINDS, byId, pointsOf, routeOf, turn, turnMile, turned, tell, n, list: words, about: rough, date } = window.model;
   const { heightAt, gradeAt, spotAt, partAt, between, ground, clamp } = window.measure;
   const $ = (id) => document.getElementById(id), h = window.el;
@@ -18,6 +18,13 @@ window.linePage = function ({ icon, onPick, onSection, onTurn, onHover, onGo, on
 
   // ---------- the line being shown ----------
   let now = null;
+  // What the page, the plan and ride mode need to know about a line, in the miles as they are counted now.
+  const loaded = new Map();
+  function about(id) {
+    const key = `${id} ${turned.has(id)}`;
+    if (!loaded.has(key)) { if (loaded.size > 20) loaded.clear(); loaded.set(key, load(id)); }
+    return loaded.get(key);
+  }
   function load(id) {
     const line = byId.get(id), route = routeOf(id);
     return {
@@ -112,7 +119,7 @@ window.linePage = function ({ icon, onPick, onSection, onTurn, onHover, onGo, on
     const { line } = now, back = turned.has(line.id), ends = line.ends?.length === 2 ? (back ? [...line.ends].reverse() : line.ends) : null;
     const go = h("button", { id: "turn" }, "Reverse");
     go.setAttribute("aria-describedby", "way");
-    go.addEventListener("click", turnAround);
+    go.addEventListener("click", () => { turnAround(); $("turn").focus({ preventScroll: true }); });
     return h("section", { className: "way" }, h("h3", { id: "way" }, ends ? `Miles count from ${ends[0]} to ${ends[1]}` : `Miles count from the ${back ? "other end" : "west or south"}`), go);
   }
 
@@ -163,7 +170,7 @@ window.linePage = function ({ icon, onPick, onSection, onTurn, onHover, onGo, on
 
   const button = (text, id, what) => { const go = h("button", { id, type: "button" }, text); go.addEventListener("click", what); return go; };
   function writePage() {
-    $("line-acts").replaceChildren(...[now.high && button(`Fly over ${whole() ? "the line" : "this stretch"} in 3D`, "fly", () => onFly(now.from, now.to)), button("Share", "share-line", () => onShare(now.line))].filter(Boolean));
+    $("line-acts").replaceChildren(...[now.high && button(whole() ? "Fly over in 3D" : "Fly this part in 3D", "fly", () => onFly(now.from, now.to)), button("Plan", "plan-line", onPlan), button("Share", "share-line", () => onShare(now.line))].filter(Boolean));
     $("line-body").replaceChildren(...[
       extras(now),
       notices(), left(), numbers(), direction(), along(), facts(), history(), byMile(),
@@ -327,11 +334,10 @@ window.linePage = function ({ icon, onPick, onSection, onTurn, onHover, onGo, on
     const { line: { id }, from, to, route: { miles: all } } = now, everything = whole();
     turn(id);
     unpoint();
-    now = load(id);
+    now = { ...about(id) };
     if (!everything) Object.assign(now, { from: all - to, to: all - from });
     showSection();
     onTurn(now.from, now.to);
-    $("turn").focus({ preventScroll: true });
   }
   function showSection() {
     $("from").value = mi(now.from); $("to").value = mi(now.to);
@@ -367,13 +373,14 @@ window.linePage = function ({ icon, onPick, onSection, onTurn, onHover, onGo, on
   writeKey();
 
   return {
-    mi, miles, count, railed, rough,
+    mi, miles, count, railed, rough, about,
+    turn: turnAround,
     // Shows a line, or hides the page when there is none.
     show(id) {
       $("line").hidden = $("profile").hidden = !id;
       if (!id) { now = null; at = null; return; }
       if (now?.line.id === id) return;
-      now = load(id);
+      now = { ...about(id) };
       at = null;
       tip.hidden = true;
       closeChart(false);

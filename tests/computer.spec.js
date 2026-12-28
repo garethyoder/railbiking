@@ -1,5 +1,5 @@
 "use strict";
-const { test, expect } = require("@playwright/test"), path = require("node:path"), url = require("node:url");
+const { test, expect, devices } = require("@playwright/test"), path = require("node:path"), url = require("node:url");
 const { open, idle, onScreen, LINE } = require("./helpers.js");
 
 test("the list shows the lines, finds them by word, and leaves out the kinds that are off", async ({ page }) => {
@@ -78,7 +78,7 @@ test("the chart answers to the mouse and the keyboard, and picks out a stretch",
   await page.mouse.move(box.x + box.width * 0.75, box.y + 40, { steps: 5 });
   await page.mouse.up();
   await expect(numbers).toContainText(/^Mile 1\d(\.\d)? to 2\d/);
-  await expect(page.locator("#fly")).toContainText("this stretch");
+  await expect(page.locator("#fly")).toContainText("this part");
   expect(await page.evaluate(() => app.state.stretch.length)).toBeGreaterThan(0);
   await page.click("#whole");
   await expect(numbers).toHaveText("Whole line");
@@ -194,7 +194,7 @@ test("the look that someone chose is still there the next time", async ({ page }
   await page.getByRole("button", { name: "Settings" }).click();
   await page.locator("#dark").check();
   await page.reload();
-  await page.waitForFunction(() => window.app?.say);
+  await page.waitForFunction(() => window.app?.rider);
   expect(await page.evaluate(() => document.documentElement.dataset.look)).toBe("dark");
 });
 
@@ -215,6 +215,77 @@ test("sharing gives a code and a link, and the link opens that line", async ({ p
   await page.getByRole("button", { name: "Settings" }).click();
   await page.click("#share-map");
   expect(await page.locator("#share-link").getAttribute("href")).not.toContain("#");
+  expect(errors).toEqual([]);
+});
+
+test("a ride is planned beside the map, with the keyboard or the mouse", async ({ page }) => {
+  const errors = await open(page), plan = page.locator("#plan"), stops = plan.locator("h4");
+  await page.click("#plan-line");
+  await expect(plan.locator("h2")).toHaveText("Plan a ride");
+  await plan.getByLabel("Stop at mile").fill("9");
+  await page.keyboard.press("Enter");
+  // The next one can be typed right away.
+  await expect(page.locator("#stop-mile")).toBeFocused();
+  await page.keyboard.type("16");
+  await page.keyboard.press("Enter");
+  await expect(stops).toHaveText([/^Stop 1: mile 9\b/, /^Stop 2: mile 16\b/]);
+  // The line's own page is one click away, and the plan stays.
+  await plan.locator(".back").click();
+  await expect(page.locator("#line-name")).toHaveText("Irvona Branch");
+  // The right button of the mouse on the line, which opens the plan again.
+  await idle(page);
+  const at = await onScreen(page, await page.evaluate(() => measure.spotAt(app.page.about("irvona-branch").route, 12)));
+  await page.mouse.move(at.x, at.y);
+  await page.mouse.click(at.x, at.y, { button: "right", delay: 40 });
+  await expect(page.locator(".menu")).toContainText("of the Irvona Branch");
+  await page.locator(".menu").getByRole("button", { name: "Stop here" }).click();
+  await expect(stops).toHaveCount(3);
+  await expect(stops.nth(2)).toContainText(/^Stop 3: mile 1[12](\.\d)?\b/);
+  // In another order, and with the start at a bridge that someone clicked.
+  await plan.getByRole("button", { name: "Move up" }).nth(1).click();
+  await expect(stops.nth(1)).toContainText(/^Stop 2: mile 1[12](\.\d)?\b/);
+  await page.evaluate(() => { const s = app.page.about("irvona-branch").stops.find((x) => x.p.kind === "bridge"); app.goTo(s.p.at, 14); app.showPoint(s.p); });
+  await page.locator(".maplibregl-popup.point").getByRole("button", { name: "Start here" }).click();
+  await expect(plan.locator(".start b")).toHaveText("Start: mile 3.4, Bridge over Bradley Run");
+  await expect(page.locator("#toast")).toHaveText("Your ride starts at mile 3.4.");
+  // Away from any line there is nothing to plan. Another line has a plan of its own.
+  await page.evaluate(() => app.plan.menu([-78.5, 43.2]));
+  await expect(page.locator("#toast")).toHaveText("Right-click a line, to plan a stop there.");
+  await page.evaluate(() => { app.select("ellsworth-branch"); app.showTab("plan"); });
+  await expect(stops).toHaveCount(0);
+  await page.reload();
+  await page.waitForFunction(() => window.app?.rider);
+  await page.evaluate(() => { app.select("irvona-branch"); app.showTab("plan"); });
+  await expect(stops).toHaveCount(3);
+  expect(errors).toEqual([]);
+});
+
+test("a plan goes from the computer to a phone", async ({ page, browser, baseURL }) => {
+  const errors = await open(page), plan = page.locator("#plan");
+  await page.click("#plan-line");
+  for (const mile of ["9", "16"]) { await plan.getByLabel("Stop at mile").fill(mile); await page.keyboard.press("Enter"); }
+  await plan.getByLabel("Stay the night here").check();
+  await plan.locator("#speed").fill("10");
+  await page.keyboard.press("Tab");
+  await plan.getByRole("button", { name: "Send this plan to a phone" }).click();
+  await expect(page.locator("#share")).toContainText("to open your plan for the Irvona Branch there");
+  await expect(page.locator("#share-code svg")).toBeVisible();
+  const link = await page.locator("#share-link").getAttribute("href");
+  // Places are cut to about 40 feet, and nothing else is in it.
+  expect(link).toMatch(/#pa\/irvona-branch\/plan\/(-?\d+\.\d{4},-?\d+\.\d{4}n?_){3}s10$/);
+  const phone = await browser.newContext({ ...devices["Pixel 7"], deviceScaleFactor: 1, baseURL }), other = await phone.newPage(), faults = await open(other, { id: null, path: link });
+  await expect(other.locator("#plan h4")).toHaveText([/^Stop 1: mile 9\b/, /^Stop 2: mile 16\b/]);
+  await expect(other.locator("#plan .day h3")).toHaveText([/^Day 1: 9 miles, about 55 min/, /^Day 2: 7 miles, about 40 min/]);
+  await expect(other.locator("#speed")).toHaveValue("10");
+  await phone.close();
+  expect([...errors, ...faults]).toEqual([]);
+});
+
+test("nothing of ride mode shows on a computer", async ({ page }) => {
+  const errors = await open(page);
+  for (const at of ["#tabs", "#ride", "#saved", "#install", "#ride-top", "#ride-tools", ".save"]) await expect(page.locator(at).first(), at).toBeHidden();
+  await page.evaluate(() => app.showTab("ride"));
+  await expect(page.locator("#line-name")).toBeVisible();
   expect(errors).toEqual([]);
 });
 
@@ -299,6 +370,9 @@ test("the page asks nobody for anything but map pictures", async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
+test.describe("with a state that is made up", () => {
+// The made-up files come from the test. The part that keeps files for later would ask the server for the real ones.
+test.use({ serviceWorkers: "block" });
 test("another state only needs its files and a row, and then people can choose it", async ({ page }) => {
   const line = { id: "test-branch", name: "Test Branch", company: "Test Railroad", counties: ["Kent"], ends: ["Here", "There"], legs: [1], pieces: [["rails", 2.4, "", { from: "fra" }]] };
   const FILES = { lines: ["RAIL_LINES", { state: "Delaware", date: "2026-12-27", lines: [line] }], places: ["RAIL_PLACES", { towns: [], counties: [], borders: [] }], heights: ["RAIL_HEIGHTS", {}], points: ["RAIL_POINTS", { lines: [], points: [], tours: [] }] };
@@ -310,6 +384,11 @@ test("another state only needs its files and a row, and then people can choose i
   await expect(page.locator("#line-name")).toHaveText("Irvona Branch");
   await page.click("#back");
   await expect(choice).toHaveValue("pa");
+  // With no service, the state that is there stays.
+  await page.route("**/data/de/lines.js", (route) => route.abort(), { times: 1 });
+  await choice.selectOption("Delaware");
+  await expect(page.locator("#toast")).toContainText("That state did not load.");
+  await expect(choice).toHaveValue("pa");
   await choice.selectOption("Delaware");
   await expect(names).toHaveText(["Test Branch"]);
   await expect(page).toHaveURL(/#de$/);
@@ -319,9 +398,10 @@ test("another state only needs its files and a row, and then people can choose i
   await page.click("#back");
   // The state that someone chose is still there the next time, also without its name in the address.
   await page.goto("./");
-  await page.waitForFunction(() => window.app?.say);
+  await page.waitForFunction(() => window.app?.rider);
   await expect(names).toHaveText(["Test Branch"]);
   expect(errors).toEqual([]);
+});
 });
 
 test("a name from the map data stays text", async ({ page }) => {

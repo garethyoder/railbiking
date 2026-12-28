@@ -34,12 +34,35 @@ Every line has the color of what is left of it:
   above, or trees and brush over the track.
 - **The list** can be sorted by rails, length or name, and searched by line, railroad, county or town. Untick a kind of line
   to hide it.
-- **3D view** has a slider for the height of the hills. *Fly over the line in 3D* follows a line from above.
+- **3D view** has a slider for the height of the hills. *Fly over in 3D* on a line's page follows the line from above.
 - **Settings** has satellite photos, a topo map, roads, hill shading, and dark mode, which follows your device until you
   switch it.
 - **Share** gives a link and a QR code, for the map or for one line. On a phone it opens the phone's own share menu.
 - **Railbike tours you can book** lists the three businesses in Pennsylvania that take people out on railbikes.
 - **Reverse**, on a line's page, counts the miles from the other end.
+
+## Plan and ride
+
+- **Plan** is on a line's page, and at the bottom of a phone's screen. Type the mile of a stop, hold your finger on the line on
+  the map (right-click it on a computer), or tap a sign there. *Stay the night here* starts a new day. The time is the distance
+  divided by your own riding speed. It leaves out stops, and carrying your railbike around things.
+- **Send this plan to a phone** gives a QR code and a link. The plan itself is in the link and is not kept anywhere else.
+
+The rest is for phones:
+
+- **Ride** follows you along the line and shows how far it is to trouble, the next road, and your next stop. It speaks up a
+  third of a mile before a bridge that is gone or track that may have trains, and when you leave the line. It finds out by
+  itself which way you ride.
+- **Record** keeps the way that you rode. Under *Saved* you can share it as a GPX file. It pauses while the phone is locked,
+  because phones do not let a web page see the GPS then, so keep the screen on.
+- **Save for offline**, on a line's page, keeps its map for places without service. The whole Irvona Branch, with its 29 miles,
+  takes about 20 MB, and more than twice that with satellite photos.
+- **Add to home screen** lets the map open like an app, also without service. On an iPhone do this first, and save your maps in
+  the app.
+- **Saved** has your maps and rides, a file with everything to keep safe, and a **practice ride** to try it all at home.
+
+Phones allow GPS and offline maps only on a website with https. So these need the map on the web, which it is not yet. At
+home, the practice ride works in a narrow browser window too.
 
 ## Open it
 
@@ -47,8 +70,9 @@ With [Node](https://nodejs.org) installed, run this in the project's folder, and
 
     npm start
 
-Only your own computer can open that address. Opening `index.html` in a browser works too. There is nothing to install or
-build, and no API key. The map pictures need an internet connection.
+Only your own computer can open that address. If something else uses it already, `npm start -- 8081` takes another one.
+Opening `index.html` in a browser works too. There is nothing to install or build, and no API key. The map pictures need an
+internet connection.
 
 ## Where the data comes from
 
@@ -90,7 +114,7 @@ No line is drawn by hand. The files in `data/` that are made from OpenStreetMap 
     npm run test:pages
 
 The first set checks the data, the math and the files. The second one opens the map on a simulated computer, iPhone and
-Android phone, and at eight screen sizes.
+Android phone, and at eight screen sizes. It also rides along a line with a simulated GPS.
 
 ## Build the data again
 

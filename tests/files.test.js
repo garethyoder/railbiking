@@ -1,5 +1,5 @@
 "use strict";
-const test = require("node:test"), assert = require("node:assert/strict"), fs = require("node:fs"), path = require("node:path");
+const test = require("node:test"), assert = require("node:assert/strict"), fs = require("node:fs"), path = require("node:path"), vm = require("node:vm");
 const { root, read, page } = require("./load.js");
 
 test("the version on the page is the newest one in the changelog", () => {
@@ -20,6 +20,15 @@ test("everything the page loads exists, for every state", () => {
 test("no script of the app is left out", () => {
   const used = [...page().files, "load.js", "sw.js"];
   for (const file of fs.readdirSync(root).filter((f) => f.endsWith(".js") && f !== "playwright.config.js")) assert.ok(used.includes(file), `load.js does not load ${file}`);
+});
+
+test("the phone keeps every file that the map is made of", () => {
+  const kept = vm.runInNewContext(`${read("sw.js").match(/const APP = \[[^\]]+\]/)[0].replace("const APP =", "")}`), { files } = page("pa"), icons = JSON.parse(read("manifest.webmanifest")).icons.map((i) => i.src);
+  const named = [...read("index.html").matchAll(/(?:href|src)="((?!https?:|#)[^"]+)"/g)].map((m) => m[1]);
+  const wanted = new Set(["./", ...named, ...icons, ...files.filter((f) => !f.startsWith("data/pa/"))]);
+  assert.deepEqual([...kept].sort(), [...wanted].sort());
+  // Of a state it keeps the files that load.js asks for.
+  assert.deepEqual(files.filter((f) => f.startsWith("data/pa/")).sort(), JSON.parse(read("sw.js").match(/\["lines"[^\]]+\]/)[0]).map((name) => `data/pa/${name}.js`).sort());
 });
 
 test("no file of the project has a private address or path in it", () => {
