@@ -1,0 +1,324 @@
+/* --on is for words and lines in the color of the map's name, --fill for what is filled with it and has white words on it. */
+:root {
+  color-scheme: light;
+  --ink: #1c2329; --soft: #55616a; --paper: #f9faf7; --field: #fff; --line: #d6dad8; --hair: #e9ece9; --edge: #a5afb0;
+  --on: #1d4f7c; --fill: #1d4f7c; --warn: #fff0cf; --stop: #fbe3df; --stop-edge: #b3261e; --ground: #e8ebe4; --guess: #95560a; --rust: #8a2f12;
+  /* The five kinds of line. app.js has the same ones for the map. */
+  --rails: #5b34d6; --live: #b3261e; --core: #ffe9c9; --bare: #615d56; --trail: #228f61; --gone: #a29e96;
+}
+:root[data-look=dark] {
+  color-scheme: dark;
+  --ink: #e3e9ed; --soft: #a2afb7; --paper: #161c20; --field: #20282d; --line: #323e45; --hair: #273137; --edge: #5b6a72;
+  --on: #8fc1ea; --fill: #2a6395; --warn: #43350f; --stop: #4a1f19; --stop-edge: #e0705a; --ground: #1f2629; --guess: #e0a04e; --rust: #e08a68;
+  --rails: #8c74ff; --live: #d94a2b; --core: #ffe9c9; --bare: #8c7d6d; --trail: #3bb693; --gone: #56524b;
+}
+* { box-sizing: border-box; min-width: 0; }
+[hidden] { display: none !important; }
+html, body { height: 100%; margin: 0; }
+body { display: grid; grid-template-columns: 340px minmax(0, 1fr); font: 15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--ink); background: var(--paper); }
+/* The button for the list is in the corner of the panel, or of the map once the panel is gone. */
+body { --in-panel: 76px; --on-map: 0px; }
+body.no-panel { grid-template-columns: minmax(0, 1fr); --on-map: calc(var(--list-button, 101px) + 10px); }
+body.no-panel #panel { display: none; }
+/* After the rule above: while it slides, the panel shows. */
+body.sliding #panel { display: flex; position: fixed; z-index: 4; inset: 0 auto 0 0; width: 340px; background: var(--paper); }
+button, input, select { font: inherit; color: inherit; }
+button, summary { cursor: pointer; }
+select { height: 32px; padding: 0 4px; border: 1px solid var(--edge); border-radius: 5px; background: var(--field); }
+:focus-visible { outline: 3px solid #2f7de1; outline-offset: 2px; }
+a { color: var(--on); }
+.sr { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+.small { color: var(--soft); font-size: 13px; }
+.alert { background: var(--warn); padding: 8px 10px; border-radius: 6px; }
+.alert.stop { background: var(--stop); border-left: 4px solid var(--stop-edge); }
+
+/* ---------- the five kinds of line ---------- */
+/* As the map draws them: rails with ties, a red line with light dashes, a thin plain line, a green one, dots. */
+i.track { display: inline-block; width: 30px; height: 12px; flex: none; vertical-align: -2px; background-repeat: no-repeat; background-position: 0 50%; }
+i.track.rails { background: linear-gradient(var(--rails) 0 0) 0 50% / 100% 4px no-repeat, repeating-linear-gradient(90deg, transparent 0 2px, var(--rails) 2px 4px, transparent 4px 7px); }
+i.track.live { background: repeating-linear-gradient(90deg, var(--core) 0 6px, transparent 6px 11px) 2px 50% / 26px 1.8px no-repeat, linear-gradient(var(--live) 0 0) 0 50% / 100% 6px no-repeat; }
+i.track.bare { background: linear-gradient(var(--bare) 0 0) 0 50% / 100% 2px no-repeat; }
+i.track.trail { background: linear-gradient(var(--trail) 0 0) 0 50% / 100% 4px no-repeat; }
+i.track.gone { background: radial-gradient(circle, var(--gone) 1.6px, transparent 1.9px) 0 50% / 6px 100% repeat-x; }
+.on.rails, .bar .rails { background: var(--rails); fill: var(--rails); }
+.on.live, .bar .live { background: var(--live); fill: var(--live); }
+.on.bare, .bar .bare { background: var(--bare); fill: var(--bare); }
+.on.trail, .bar .trail { background: var(--trail); fill: var(--trail); }
+.on.gone, .bar .gone { background: var(--gone); fill: var(--gone); }
+i.on { display: inline-block; width: 12px; height: 8px; border-radius: 2px; flex: none; }
+.bar { display: flex; gap: 2px; height: 8px; border-radius: 4px; overflow: hidden; }
+.bar i { flex: 1 1 0; min-width: 2px; }
+.bar.thin { height: 4px; border-radius: 2px; }
+
+/* ---------- side panel: the list ---------- */
+#panel, #browse, #line { display: flex; flex-direction: column; }
+#panel { height: 100dvh; border-right: 1px solid var(--line); }
+#browse, #line { flex: 1; min-height: 0; }
+#browse header { padding: 14px 16px 6px; border-bottom: 1px solid var(--line); }
+h1 { font-size: 21px; line-height: 1.15; margin: 0; padding-right: var(--in-panel); text-wrap: balance; }
+.lead { margin: 2px 0 10px; color: var(--soft); font-size: 14px; }
+.lead select { color: var(--ink); }
+.search input { width: 100%; height: 40px; padding: 0 12px; border: 1px solid var(--edge); border-radius: 6px; background: var(--field); font-size: 16px; }
+#line header .row { margin-top: 0; min-height: 40px; padding-right: var(--in-panel); }
+.row { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 6px; font-size: 14px; }
+#browse .row + .row { margin-top: 0; }
+#found { color: var(--soft); }
+.check { display: inline-flex; align-items: center; gap: 8px; min-height: 32px; cursor: pointer; }
+input[type=checkbox] { width: 18px; height: 18px; margin: 0; accent-color: var(--on); flex: none; }
+input[type=range] { accent-color: var(--on); width: 100%; }
+.link { border: 0; background: none; padding: 6px 2px; color: var(--on); text-decoration: underline; }
+#kinds { display: grid; gap: 2px; margin: 8px -6px 0; }
+.chip { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto 18px; align-items: center; gap: 8px; min-height: 30px; padding: 2px 6px; border-radius: 6px; line-height: 1.2; cursor: pointer; }
+.chip:hover { background: var(--hair); }
+.chip b { font-weight: 600; font-size: 14px; margin-right: 6px; }
+.chip small { color: var(--soft); font-size: 12.5px; white-space: nowrap; }
+.chip:not(:has(:checked)) :is(i, b, small) { opacity: 0.5; }
+#kinds[data-photo] .track { background-color: #333b32; box-shadow: 0 0 0 3px #333b32; border-radius: 1px; }
+#rows { flex: 1; overflow-y: auto; }
+#tours { border-bottom: 1px solid var(--hair); padding: 0 16px; }
+#tours summary { padding: 10px 0; font-weight: 600; }
+#tours p { margin: 0 0 4px; }
+.places { list-style: none; margin: 0 0 8px; padding: 0; }
+#list { list-style: none; margin: 0; padding: 0; }
+#list li { border-bottom: 1px solid var(--hair); }
+#list button:not(.link) { width: 100%; border: 0; background: none; text-align: left; padding: 9px 16px 10px; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 10px; }
+#list button:not(.link):hover { background: var(--hair); }
+#list b { font-weight: 600; }
+#list small { color: var(--soft); font-size: 13px; }
+#list .where { grid-column: 1 / -1; }
+#list .bar { grid-column: 1 / -1; margin-top: 5px; }
+#list .empty, #list .more-rows { padding: 14px 16px; color: var(--soft); border: 0; }
+#browse footer { padding: 8px 16px 6px; font-size: 11px; line-height: 1.4; color: var(--soft); border-top: 1px solid var(--line); }
+
+/* ---------- side panel: one line ---------- */
+#line header { padding: 6px 16px 10px; border-bottom: 1px solid var(--line); }
+#line h2 { font-size: 21px; line-height: 1.15; margin: 0; text-wrap: balance; overflow-wrap: anywhere; }
+#line h3 { font-size: 15px; margin: 0; }
+#line-where { margin: 4px 0 0; color: var(--soft); font-size: 14px; }
+#line-body { flex: 1; overflow-y: auto; padding: 12px 16px 24px; font-size: 14px; overflow-wrap: anywhere; }
+#line-body p, #line-body ul { margin: 0 0 8px; }
+#line-body ul { padding-left: 18px; }
+#line-body small, #line-body .small { color: var(--soft); font-size: 13px; }
+#line-body .link { padding: 0; text-align: left; }
+#line-body > .alert { margin-bottom: 12px; }
+#line-body > .alert p { margin: 3px 0 0; }
+.alert h3 .track { margin-right: 8px; }
+#line-acts { display: flex; gap: 8px; padding: 10px 16px 0; }
+#line-acts button { min-height: 40px; padding: 0 14px; border: 1px solid var(--on); border-radius: 6px; background: var(--field); color: var(--on); font-weight: 600; }
+#line-acts #fly { flex: 1; background: var(--fill); border-color: var(--fill); color: #fff; }
+.left { margin-bottom: 14px; }
+.left .bar { margin: 8px 0 10px; }
+#line-body .kinds { list-style: none; padding: 0; margin: 0 0 6px; }
+.kinds li { display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 10px; margin-bottom: 8px; }
+.kinds .track { margin-top: 4px; }
+.kinds small { display: block; line-height: 1.35; }
+.numbers { margin-bottom: 14px; }
+.numbers h3 { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.numbers .link { font-weight: 400; font-size: 14px; }
+.tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 8px 0; }
+.tiles b { display: block; font-size: 23px; line-height: 1.15; }
+.tiles small { display: block; line-height: 1.25; }
+.way { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 10px; align-items: center; margin-bottom: 14px; }
+.way h3 { font-weight: 400; font-size: 14px !important; }
+#turn { min-height: 36px; padding: 0 12px; border: 1px solid var(--on); border-radius: 6px; background: var(--field); color: var(--on); font-weight: 600; }
+#line-body dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 12px; margin: 12px 0; padding-top: 12px; border-top: 1px solid var(--line); }
+#line-body dt { color: var(--soft); }
+#line-body dd { margin: 0; }
+.group { border-top: 1px solid var(--line); }
+.group summary { padding: 11px 0; font-weight: 600; }
+.group[open] { padding-bottom: 6px; }
+.estimate { border: 1.5px dashed var(--guess); border-radius: 6px; padding: 6px 9px; }
+#line-body .places { list-style: none; padding: 0; }
+#line-body img, .place img { width: 22px; height: 22px; flex: none; vertical-align: middle; }
+.places li { border-bottom: 1px solid var(--hair); }
+.places li:last-child { border: 0; }
+.place { display: flex; align-items: center; gap: 9px; width: 100%; min-height: 44px; padding: 5px 0; border: 0; background: none; text-align: left; }
+.place b { font-weight: 600; }
+.place small { display: block; line-height: 1.3; color: var(--soft); font-size: 13px; }
+#line-body .notes li { margin-bottom: 8px; }
+#line-body table { width: 100%; border-collapse: collapse; font-size: 13px; }
+#line-body th { text-align: left; white-space: nowrap; position: sticky; top: -12px; background: var(--paper); padding: 4px 8px 4px 0; }
+#line-body td { vertical-align: top; padding: 4px 8px 4px 0; border-top: 1px solid var(--hair); }
+#line-body td:not(:last-child) { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+#line-body td img { width: 16px; height: 16px; margin-right: 5px; }
+#line-body td small { display: block; }
+#line-body td .track { width: 20px; margin-right: 7px; }
+#line-body em { font-style: normal; color: var(--soft); }
+
+/* ---------- map ---------- */
+main { display: grid; grid-template-rows: minmax(0, 1fr) auto; height: 100dvh; }
+#stage { position: relative; overflow: hidden; }
+#map { position: absolute; inset: 0; background: var(--ground); }
+#layers, #status, #flight, #toggle-panel, #settings, #settings-open { position: absolute; background: var(--paper); border-radius: 8px; box-shadow: 0 1px 6px #0004; }
+#layers { top: 10px; left: calc(10px + var(--on-map)); font-size: 14px; }
+#layers:has(#controls-3d:not([hidden])) { width: 214px; padding: 10px 12px; }
+#settings-open { top: 10px; right: 10px; z-index: 4; display: flex; align-items: center; gap: 7px; min-height: 40px; padding: 0 14px; border: 0; font-weight: 600; }
+#settings-open[aria-expanded=true] { background: var(--fill); color: #fff; }
+#settings { z-index: 6; top: 58px; right: 10px; width: 270px; max-height: calc(100% - 70px); overflow-y: auto; overscroll-behavior: contain; padding: 12px; font-size: 14px; }
+#settings > .check { display: flex; margin-top: 6px; min-height: 36px; }
+#layers button, #share-map { width: 100%; padding: 0 14px; min-height: 40px; border: 1px solid var(--fill); border-radius: 6px; background: var(--fill); color: #fff; font-weight: 600; }
+/* The buttons on the map look alike: 3D view, the one for the list, and Settings. */
+#layers #mode[aria-pressed=false] { background: none; color: inherit; border: 0; border-radius: 8px; }
+#layers button[aria-pressed=true] { background: var(--field); color: var(--on); border-color: var(--on); }
+#settings details { border-top: 1px solid var(--line); margin-top: 6px; padding-top: 4px; }
+#settings summary { min-height: 32px; line-height: 32px; font-weight: 600; }
+#settings details p { margin: 0 0 4px; color: var(--soft); font-size: 13px; }
+.layer input[type=range] { display: none; height: 18px; margin: 0 0 6px; }
+.layer:has(input:checked) input[type=range] { display: block; }
+:is(#points, #guesses) .check { display: flex; }
+:is(#points, #guesses) img { width: 20px; height: 20px; flex: none; }
+@media (min-width: 901px) and (max-height: 860px) { :is(.layer, #points, #guesses) .check { min-height: 27px; } } /* so that the whole list fits a small laptop */
+#controls-3d { padding-top: 8px; }
+#status { top: 12px; left: 50%; transform: translateX(-50%); margin: 0; padding: 8px 14px; max-width: calc(100% - 480px); font-size: 14px; }
+#flight { top: 12px; left: calc(238px + var(--on-map)); right: 140px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 8px 12px; font-size: 14px; }
+#flight button { min-height: 36px; padding: 0 14px; border: 1px solid var(--fill); border-radius: 6px; background: var(--fill); color: #fff; font-weight: 600; }
+#flight-play { min-width: 84px; }
+#flight #flight-end { background: var(--field); color: var(--on); border-color: var(--on); }
+#flight-place { flex: 1 1 60px; width: auto; min-width: 0; }
+#flight-text { min-width: 126px; font-variant-numeric: tabular-nums; }
+#flight-spot { position: absolute; top: -8px; left: -8px; }
+.flying #orbit { display: none; }
+.flying #status { top: 76px; }
+#toggle-panel { position: fixed; z-index: 5; top: 10px; left: 256px; width: 72px; min-height: 34px; padding: 0; border: 1px solid var(--edge); font-size: 14px; font-weight: 600; white-space: nowrap; box-shadow: none; }
+@media (prefers-reduced-motion: no-preference) { #toggle-panel { transition: left 0.2s ease-out, width 0.2s ease-out; } }
+.list-closed #toggle-panel { left: 10px; width: var(--list-button, 101px); min-height: 40px; border-color: transparent; box-shadow: 0 1px 6px #0004; }
+.flag { background: var(--ink); color: var(--paper); font: 600 12px/1 system-ui, sans-serif; padding: 5px 7px; border-radius: 5px; pointer-events: none; }
+.here { width: 16px; height: 16px; border-radius: 50%; background: #1c2329; border: 3px solid #fff; box-shadow: 0 0 4px #0008; pointer-events: none; }
+.maplibregl-popup-content { font: 600 14px/1.35 system-ui, sans-serif; color: var(--ink); background: var(--field); padding: 6px 10px; }
+.maplibregl-popup-anchor-top .maplibregl-popup-tip, .maplibregl-popup-anchor-top-left .maplibregl-popup-tip, .maplibregl-popup-anchor-top-right .maplibregl-popup-tip { border-bottom-color: var(--field); }
+.maplibregl-popup-anchor-bottom .maplibregl-popup-tip, .maplibregl-popup-anchor-bottom-left .maplibregl-popup-tip, .maplibregl-popup-anchor-bottom-right .maplibregl-popup-tip { border-top-color: var(--field); }
+.maplibregl-popup-anchor-left .maplibregl-popup-tip { border-right-color: var(--field); }
+.maplibregl-popup-anchor-right .maplibregl-popup-tip { border-left-color: var(--field); }
+/* The map library draws its own buttons in black on white. */
+[data-look=dark] :is(#layers, #status, #flight, .list-closed #toggle-panel, #settings, #settings-open, .tip, .maplibregl-popup-content, .maplibregl-ctrl-group) { box-shadow: 0 0 0 1px var(--line), 0 1px 8px #000a; }
+[data-look=dark] .maplibregl-ctrl-group { background: var(--field); }
+[data-look=dark] .maplibregl-ctrl-group button + button { border-top-color: var(--line); }
+[data-look=dark] .maplibregl-ctrl-group .maplibregl-ctrl-icon, [data-look=dark] .maplibregl-ctrl-attrib-button { filter: invert(0.9); }
+[data-look=dark] .maplibregl-ctrl.maplibregl-ctrl-attrib, [data-look=dark] .maplibregl-ctrl-scale { background: var(--paper); color: var(--ink); border-color: var(--soft); }
+[data-look=dark] .maplibregl-ctrl-attrib a { color: var(--on); }
+.maplibregl-ctrl-top-right { top: 48px; }
+.point .maplibregl-popup-content { padding: 10px 34px 10px 12px; font-weight: 400; }
+.point .maplibregl-popup-close-button { width: 32px; height: 32px; font-size: 18px; color: var(--ink); }
+.point p { margin: 4px 0 0; }
+.point .alert { padding: 5px 8px; border: 1.5px dashed var(--guess); font-size: 13px; }
+.point .far, .point .kind { color: var(--soft); }
+.point .acts { display: flex; flex-wrap: wrap; gap: 2px 14px; align-items: center; }
+.point .acts .link { text-align: left; padding: 4px 0; }
+
+/* ---------- height chart ---------- */
+#profile { position: relative; z-index: 3; background: var(--paper); border-top: 1px solid var(--line); padding: 4px 12px; font-size: 14px; }
+#stretch { display: flex; align-items: center; gap: 4px 10px; flex-wrap: wrap; min-height: 36px; }
+#stretch h3 { font-size: 15px; margin: 0 6px 0 0; }
+#stretch input { width: 72px; height: 30px; padding: 0 6px; border: 1px solid var(--edge); border-radius: 5px; background: var(--field); }
+#drag-hint { color: var(--soft); }
+#key-toggle { margin-left: auto; }
+.folded #chart, .folded #key, .folded #key-toggle { display: none; }
+.folded #fold { margin-left: auto; }
+#chart-close { width: 32px; height: 32px; padding: 0 0 2px; border: 0; border-radius: 6px; background: none; font-size: 22px; line-height: 1; }
+#chart-close:hover { background: var(--line); }
+#chart-show, .chart-closed main > #profile { display: none; }
+.chart-closed #chart-show { display: inline-block; margin-top: 4px; font-size: 14px; }
+#chart { position: relative; cursor: crosshair; touch-action: pan-y; user-select: none; }
+#chart svg { display: block; }
+#chart text { font: 11.5px system-ui, sans-serif; fill: var(--soft); }
+#chart .end { text-anchor: end; }
+#chart .middle { text-anchor: middle; }
+#chart .grid { stroke: var(--hair); }
+#chart .base { stroke: var(--line); }
+#chart .break { stroke: var(--soft); stroke-dasharray: 3 3; }
+#chart .wash { fill: var(--on); fill-opacity: 0.1; }
+#chart .height { fill: none; stroke: var(--on); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+#profile .road { stroke: var(--soft); stroke-width: 1.5; }
+#profile .span { fill: #5b6d7d; }
+#profile .span.trestle { fill: #96602c; }
+#profile .span.tunnel { fill: var(--ink); }
+#profile .gone-bridge { fill: none; stroke: var(--rust); stroke-width: 2.2; stroke-linecap: round; }
+#profile .guess { fill: var(--field); stroke: var(--guess); stroke-width: 1.6; }
+#profile .known { fill: var(--stop-edge); stroke: var(--stop-edge); stroke-width: 1.6; }
+#chart .cross line { stroke: var(--ink); }
+#chart .cross circle { fill: var(--on); stroke: var(--field); stroke-width: 2; }
+#chart .pick { fill: var(--ink); fill-opacity: 0.14; }
+.tip { position: absolute; bottom: calc(100% - 6px); width: max-content; max-width: min(300px, calc(100% - 8px)); padding: 7px 10px; background: var(--field); border-radius: 6px; box-shadow: 0 1px 8px #0005; font-size: 13px; line-height: 1.35; pointer-events: none; }
+.tip p { margin: 0 0 2px; }
+.tip p:first-child { display: flex; justify-content: space-between; gap: 16px; font-size: 15px; }
+.tip img { width: 16px; height: 16px; vertical-align: -3px; margin-right: 6px; }
+.tip i.on { margin-right: 6px; }
+#key { display: flex; flex-wrap: wrap; gap: 0 22px; font-size: 12.5px; color: var(--soft); }
+#key p { display: flex; flex-wrap: wrap; align-items: center; gap: 0 10px; margin: 0; }
+#key span { display: inline-flex; align-items: center; gap: 4px; min-height: 22px; }
+
+/* ---------- windows: share, terms, privacy ---------- */
+dialog { width: min(460px, calc(100% - 24px)); max-height: calc(100dvh - 24px); overflow-y: auto; padding: 18px 20px; border: 1px solid var(--line); border-radius: 10px; background: var(--paper); color: var(--ink); box-shadow: 0 6px 30px #0006; line-height: 1.45; }
+dialog::backdrop { background: #0006; }
+dialog h2 { font-size: 19px; line-height: 1.2; margin: 0 0 10px; }
+dialog h2:focus { outline: none; }
+dialog h3 { font-size: 15px; margin: 16px 0 0; }
+dialog h3 + p { margin-top: 3px; }
+dialog p { margin: 10px 0 0; font-size: 14px; }
+dialog h2 + .small { margin-top: 0; font-size: 13px; }
+dialog ul { margin: 4px 0 0; padding-left: 20px; font-size: 14px; }
+dialog li { margin-top: 5px; }
+dialog .row { justify-content: flex-start; gap: 12px; margin-top: 14px; }
+dialog .row button:not(.link) { min-height: 40px; padding: 0 18px; border: 1px solid var(--fill); border-radius: 6px; background: var(--fill); color: #fff; font-weight: 600; }
+#share { width: min(400px, calc(100% - 24px)); }
+#share-code svg { display: block; width: min(260px, 100%); margin: 12px auto 0; border-radius: 6px; }
+#share-link { overflow-wrap: anywhere; font-weight: 600; }
+#share-said:empty { display: none; }
+.legal { display: flex; flex-wrap: wrap; align-items: center; gap: 0 14px; margin: 2px 0 0; font-size: 11px; }
+.legal .link { min-height: 24px; font-size: inherit; }
+#settings .legal { display: none; }
+#toast { position: fixed; z-index: 9; left: 50%; bottom: 24px; transform: translateX(-50%); width: max-content; max-width: min(420px, calc(100% - 24px)); padding: 10px 14px; border-radius: 10px; background: var(--ink); color: var(--paper); font-size: 15px; box-shadow: 0 2px 12px #0007; }
+
+/* ---------- phones ---------- */
+@media (max-width: 900px), (pointer: coarse) {
+  body, body.no-panel { display: block; --in-panel: 0px; --on-map: 0px; }
+  body, main { overscroll-behavior: none; }
+  #map { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+  button { touch-action: manipulation; }
+  #panel { position: fixed; z-index: 5; inset: 40dvh 0 0; height: auto; border: 0; background: var(--paper); border-radius: 12px 12px 0 0; box-shadow: 0 -2px 12px #0005; }
+  /* The search, the list, the chart and the text under it scroll as one. */
+  #browse, #line { display: block; overflow-y: auto; overscroll-behavior: contain; border-radius: inherit; }
+  #rows, #line-body { overflow: visible; }
+  #rows, #line-body { padding-bottom: 76px; }
+  #line-body th { top: 0; }
+  #browse footer { display: none; }
+  .chip { min-height: 40px; }
+  #list button:not(.link) { min-height: 56px; }
+  .maplibregl-ctrl-bottom-right { bottom: 62px; }
+  #layers { left: calc(8px + env(safe-area-inset-left)); top: 8px; max-width: calc(100% - 72px); }
+  #layers button { min-height: 44px; }
+  #flight { position: fixed; top: auto; bottom: calc(10px + env(safe-area-inset-bottom)); left: 10px; right: 10px; }
+  .flying .maplibregl-ctrl-bottom-right { bottom: 104px; }
+  .flying #toggle-panel { display: none; }
+  .flying #status { top: auto; bottom: 150px; }
+  #chart-close, .chart-closed #chart-show { display: none; }
+  #profile { border-top: 0; border-bottom: 1px solid var(--line); }
+  #line-acts { padding: 10px 12px 4px; }
+  #line-acts button { min-height: 44px; }
+  #stretch input { width: 62px; font-size: 16px; }
+  #drag-hint { display: none; }
+  /* The word would cost too much of a small map. It is still read aloud. */
+  #settings-open { top: 8px; right: calc(10px + env(safe-area-inset-right)); width: 44px; min-height: 44px; padding: 0; justify-content: center; }
+  #settings-open span { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+  #settings { top: 58px; right: calc(10px + env(safe-area-inset-right)); width: min(300px, calc(100% - 20px)); max-height: calc(100dvh - 80px); font-size: 15px; }
+  #settings .check { min-height: 40px; }
+  #settings input[type=checkbox] { width: 22px; height: 22px; }
+  #settings .legal { display: flex; font-size: 13.5px; } /* the footer of the list is not there on a phone */
+  .legal .link { min-height: 40px; }
+  #status { top: 62px; left: calc(8px + env(safe-area-inset-left)); right: calc(62px + env(safe-area-inset-right)); width: fit-content; max-width: none; transform: none; }
+  #toggle-panel, .list-closed #toggle-panel { z-index: 7; top: auto; bottom: calc(12px + env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); width: max-content; min-height: 46px; padding: 0 20px; border: 0; border-radius: 23px; background: var(--fill); color: #fff; font-size: 16px; box-shadow: 0 1px 8px #0006; }
+
+  .point .maplibregl-popup-content { max-height: calc(100dvh - 90px); overflow-y: auto; }
+  @media (orientation: portrait) {
+    body:not(.no-panel) .point .maplibregl-popup-content { max-height: calc(40dvh - 36px); }
+    /* What is said about a point needs all of the small map that is left over the page. */
+    body.telling:not(.no-panel) #layers { visibility: hidden; }
+  }
+
+  /* On its side, a phone has no height to spare: the page goes beside the map. */
+  @media (orientation: landscape) {
+    #panel { inset: 0 auto 0 0; width: min(400px, 46vw); border-radius: 0; padding-left: env(safe-area-inset-left); }
+    body:not(.no-panel) :is(#layers, #status) { left: calc(min(400px, 46vw) + 8px); }
+    body:not(.no-panel) .maplibregl-ctrl-bottom-left { left: min(400px, 46vw); }
+  }
+}
