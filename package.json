@@ -1,0 +1,13 @@
+{
+  "private": true,
+  "description": "Only to run the map on this computer and to test it. The map itself needs nothing installed.",
+  "scripts": {
+    "start": "node server/local.js",
+    "reports": "node server/reports/tool.js",
+    "test": "node --test \"tests/*.test.js\"",
+    "test:pages": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.2"
+  }
+}

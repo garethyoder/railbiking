@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1d4f7c">
+<meta name="apple-mobile-web-app-title" content="Railbike">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="color-scheme" content="light dark">
+<meta name="description" content="A map of old railroads for railbike riders: where rails are still in place, bridges, tunnels, crossings and possible trouble spots. With plans, GPS and offline maps for your phone.">
+<link rel="icon" type="image/svg+xml" href="icons/icon.svg">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<script>
+  // Before anything is drawn, so that a dark page does not start with a white flash.
+  {
+    let look = null;
+    try { look = localStorage.getItem("railbike-look"); } catch { /* nothing was kept */ }
+    document.documentElement.dataset.look = look ?? (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+  }
+</script>
+<title>Railbike Mapper</title>
+<link rel="stylesheet" href="vendor/maplibre-gl.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body data-tab="lines">
+<button id="toggle-panel" aria-expanded="true" aria-controls="panel"></button>
+<aside id="panel" aria-label="Lines">
+  <div id="browse">
+    <header>
+      <i class="pull" aria-hidden="true"></i>
+      <h1>Railbike Mapper</h1>
+      <p class="lead">Old railroads in <span id="state-name">Pennsylvania</span></p>
+      <label class="search"><span class="sr">Find a line</span>
+        <input id="search" type="search" placeholder="Line, railroad, county or town" autocomplete="off"></label>
+      <div id="kinds" role="group" aria-label="Kinds of line to show"></div>
+      <div class="row">
+        <label>Sort <select id="sort"><option value="rails">Most rails</option><option value="long">Longest</option><option value="name">Name</option></select></label>
+        <label class="check"><input id="in-view" type="checkbox"> Only on this map</label>
+      </div>
+      <div class="row"><span id="found" role="status"></span><button id="only-rails" class="link">Only rails in place</button></div>
+    </header>
+    <div id="rows">
+      <details id="tours" hidden><summary>Railbike tours you can book</summary><p class="small">With a guide, on track they may use. Check dates and prices with them.</p><ul id="tour-list" class="places"></ul></details>
+      <ul id="list"></ul>
+    </div>
+    <footer>Not a permission to go anywhere: most lines are private property. For planning only.
+      Data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors, US DOT, USGS and Penn State.
+      <span class="legal"><button class="link" data-opens="terms">Terms and conditions</button> <button class="link" data-opens="privacy">Privacy policy</button> <span class="version"></span></span></footer>
+  </div>
+  <article id="line" aria-labelledby="line-name" hidden>
+    <header>
+      <div class="row"><button id="back" class="link">‹ All lines</button></div>
+      <h2 id="line-name"></h2>
+      <p id="line-where"></p>
+      <button id="chart-show" class="link">Show height chart</button>
+    </header>
+    <div id="line-acts"></div>
+    <div id="line-body"></div>
+  </article>
+  <section id="ride" class="tab" aria-label="Ride" hidden></section>
+  <section id="plan" class="tab" aria-label="Plan" hidden></section>
+  <section id="saved" class="tab" aria-label="Saved" hidden></section>
+</aside>
+<main>
+  <div id="stage">
+    <div id="map"></div>
+    <section id="layers" aria-label="3D view">
+      <button id="mode" aria-pressed="false">3D view</button>
+      <div id="controls-3d" hidden>
+        <label>Height <output id="height-out">1.5×</output>
+          <input id="height" type="range" min="1" max="4" step="0.5" value="1.5"></label>
+        <button id="orbit" aria-pressed="false">Circle around</button>
+      </div>
+    </section>
+    <button id="settings-open" aria-expanded="false" aria-controls="settings"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 7h9m5 0h2M4 17h2m5 0h9" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><circle cx="15.5" cy="7" r="2.6" fill="none" stroke="currentColor" stroke-width="2.2"/><circle cx="8.5" cy="17" r="2.6" fill="none" stroke="currentColor" stroke-width="2.2"/></svg><span>Settings</span></button>
+    <section id="settings" aria-label="Settings" hidden>
+      <button id="share-map">Share this map</button>
+      <label class="check"><input id="dark" type="checkbox"> Dark mode</label>
+      <details id="base" open><summary>Map layers</summary>
+        <div class="layer"><label class="check"><input id="satellite" type="checkbox"> Satellite</label>
+          <input id="satellite-opacity" type="range" min="10" max="100" value="100" aria-label="Satellite strength"></div>
+        <div class="layer"><label class="check"><input id="topo" type="checkbox"> Topo map</label>
+          <input id="topo-opacity" type="range" min="10" max="100" value="100" aria-label="Topo strength"></div>
+        <div class="layer"><label class="check"><input id="roads" type="checkbox"> Roads</label>
+          <input id="roads-opacity" type="range" min="10" max="100" value="100" aria-label="Roads strength"></div>
+        <div class="layer"><label class="check"><input id="shade" type="checkbox" checked> Hill shading</label></div>
+        <div class="layer"><label class="check"><input id="places" type="checkbox" checked> Towns and counties</label></div>
+        <div class="layer"><label class="check"><input id="names" type="checkbox" checked> Line names</label></div>
+        <div class="layer"><label class="check"><input id="miles" type="checkbox" checked> Mile markers</label></div>
+      </details>
+      <details id="points" open><summary>Along the lines</summary>
+        <p id="zoom-hint">Zoom in, or pick a line, to see these.</p></details>
+      <details id="guesses" open><summary>Trouble</summary>
+        <p id="estimate-note">Estimates that nobody has checked:</p></details>
+      <p class="legal"><button class="link" data-opens="terms">Terms and conditions</button> <button class="link" data-opens="privacy">Privacy policy</button> <span class="version"></span></p>
+    </section>
+    <section id="flight" aria-label="Flyover" hidden>
+      <button id="flight-play">Pause</button>
+      <button id="flight-end">End</button>
+      <input id="flight-place" type="range" step="0.05" aria-label="Place along the line">
+      <span id="flight-text"></span>
+      <label>Speed <select id="flight-speed"><option value="0.5">½×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option></select></label>
+    </section>
+    <div id="ride-top"></div>
+    <section id="install" aria-label="Home screen" hidden></section>
+    <div id="ride-tools" hidden>
+      <button id="north" aria-label="Keep north up" aria-pressed="true"><svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><path d="M12 2l4 10H8z" fill="#c62828"/><path d="M12 22l4-10H8z" fill="#8b968f"/></svg></button>
+      <button id="report-here" aria-label="Report a blocked spot"><svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><path d="M12 1.5 22.5 12 12 22.5 1.5 12z" fill="#ffcf26" stroke="#1c2329" stroke-width="1.6" stroke-linejoin="round"/><path d="M12 7v6.2M12 16.4v.2" stroke="#1c2329" stroke-width="2.4" stroke-linecap="round"/></svg></button>
+      <button id="recenter" hidden>Recenter</button>
+    </div>
+    <p id="status" role="status" hidden></p>
+  </div>
+  <section id="profile" aria-label="Height chart" hidden>
+    <form id="stretch">
+      <h3>Height</h3>
+      <label>Mile <input id="from" type="number" min="0" step="0.1" inputmode="decimal" aria-label="From mile"></label>
+      <label>to <input id="to" type="number" min="0" step="0.1" inputmode="decimal" aria-label="To mile"></label>
+      <small id="drag-hint">Drag across the chart to pick a stretch.</small>
+      <button id="whole" type="button" class="link">Whole line</button>
+      <button id="key-toggle" type="button" class="link" aria-expanded="true" aria-controls="key">Key</button>
+      <button id="fold" type="button" class="link" aria-expanded="true" aria-controls="chart">Hide</button>
+      <button id="chart-close" type="button" aria-label="Close the height chart" title="Close">×</button>
+    </form>
+    <div id="chart" role="slider" tabindex="0" aria-label="Place along the line"></div>
+    <div id="key"></div>
+  </section>
+</main>
+<nav id="tabs" aria-label="Main">
+  <button data-tab="lines"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 3 5 21M15.5 3 19 21M7.6 7h8.8M6.8 12h10.4M5.8 17h12.4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>Lines</button>
+  <button data-tab="ride"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5 19 21l-7-4-7 4z"/></svg>Ride</button>
+  <button data-tab="plan"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2.5V21.5M6 4h12l-3 4 3 4H6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"/></svg>Plan</button>
+  <button data-tab="saved"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v11m-4.5-4.5L12 14l4.5-4.5M4 16v4h16v-4" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>Saved</button>
+</nav>
+<div id="toast" role="status" hidden></div>
+<dialog id="guide" aria-labelledby="guide-title">
+  <h2 id="guide-title" tabindex="-1" autofocus>Put this map on your iPhone</h2>
+  <p id="guide-other" class="alert" hidden>These steps are for Safari. Open this page there first.</p>
+  <ol>
+    <li><svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3m-4 4 4-4 4 4M8 10H5v11h14V10h-3"/></svg><div>Tap <b>Share</b>. <small>If you don’t see it, first tap the menu button next to the address, then “Share”.</small></div></li>
+    <li><svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3.5" width="17" height="17" rx="4"/><path d="M12 8v8m-4-4h8"/></svg><div>Scroll down and tap <b>Add to Home Screen</b>. <small>Not in the list? Tap “Edit Actions” at the very bottom to add it.</small></div></li>
+    <li><svg viewBox="0 0 40 24" width="38" height="23" aria-hidden="true"><rect width="40" height="24" rx="12" fill="#34c759"/><circle cx="28" cy="12" r="10" fill="#fff"/></svg><div>Turn on <b>Open as Web App</b>, then tap <b>Add</b>.</div></li>
+    <li><img src="icons/icon-192.png" width="34" height="34" alt=""><div>Open the map from its <b>new icon</b>. <small>Save your maps there. Safari and the app each keep their own.</small></div></li>
+  </ol>
+  <div class="row"><button class="shut">Got it</button></div>
+</dialog>
+<dialog id="share" aria-labelledby="share-title">
+  <h2 id="share-title" tabindex="-1" autofocus>Share</h2>
+  <p id="share-what"></p>
+  <div id="share-code"></div>
+  <p><a id="share-link" target="_blank" rel="noopener"></a></p>
+  <p id="share-local" class="alert" hidden>This map is only on this computer so far, so the link works for nobody else yet.</p>
+  <p id="share-said" role="status"></p>
+  <div class="row"><button id="share-copy" class="main">Copy link</button> <button class="shut link">Close</button></div>
+</dialog>
+<dialog id="report" aria-labelledby="report-title">
+  <form id="report-form">
+    <h2 id="report-title" tabindex="-1" autofocus>Report a blocked spot</h2>
+    <p class="spot"><label>Mile <input id="report-mile" type="number" min="0" step="any" inputmode="decimal" required></label> <span id="report-line"></span> <small id="report-near"></small></p>
+    <fieldset><legend>What is in the way?</legend><div id="report-kinds"></div></fieldset>
+    <fieldset><legend>Can you get past it?</legend><div class="three">
+      <label class="choice"><input type="radio" name="pass" value="yes" required><span>Yes</span></label>
+      <label class="choice"><input type="radio" name="pass" value="carry"><span>By carrying</span></label>
+      <label class="choice"><input type="radio" name="pass" value="no"><span>No</span></label></div></fieldset>
+    <p id="report-seen"><label>Seen on <input id="report-day" type="date" required></label></p>
+    <p class="small">Only report what you have seen yourself. Everyone can see the place and the day right away, but not who sent it.</p>
+    <div class="row"><button>Send</button> <button type="button" class="shut link">Cancel</button></div>
+  </form>
+</dialog>
+<dialog id="terms" class="text" aria-labelledby="terms-title">
+  <h2 id="terms-title" tabindex="-1" autofocus>Terms and conditions</h2>
+  <p class="small">Last changed December 28, 2026</p>
+  <p>By using this map, you agree to these terms. If you do not agree, please do not use it.</p>
+  <h3>This map is not a permission</h3>
+  <p>It shows where old railroads are. It does not say that you may go there. Most of them are private property, also where the rails are gone. Get permission from the owner before you go on a line, and in writing from the railroad where there are rails.</p>
+  <p>Pennsylvania has laws about trespassing (<a href="https://codes.findlaw.com/pa/title-18-pacsa-crimes-and-offenses/pa-csa-sect-18-3503/" target="_blank" rel="noopener">18 Pa.C.S. § 3503</a>) and about railroad property (<a href="https://codes.findlaw.com/pa/title-18-pacsa-crimes-and-offenses/pa-csa-sect-18-3504/" target="_blank" rel="noopener">§ 3504</a>). A railroad does not have to keep its property safe for trespassers (<a href="https://codes.findlaw.com/pa/title-42-pacsa-judiciary-and-judicial-procedure/pa-csa-sect-42-8339-1/" target="_blank" rel="noopener">42 Pa.C.S. § 8339.1</a>). Nothing here is legal advice.</p>
+  <h3>Trains</h3>
+  <p>A train can come on any track, at any time and from either direction, also on track that looks abandoned or that this map shows as out of service. Trains can be quiet and cannot stop quickly. Do not go on any track without the railroad’s permission.</p>
+  <h3>It can be wrong</h3>
+  <p>Lines, rails, bridges, tunnels, crossings, owners and heights come from public sources. They can be wrong, missing or out of date, and some are decades old. Possible trouble spots are estimates that nobody has checked. A place without one can still be blocked or dangerous.</p>
+  <h3>What riders report</h3>
+  <p>Reports about blocked spots come from other people. Nobody checks them before they are on the map, so they can be wrong, out of date or missing. A report that someone got past a spot does not mean that you can.</p>
+  <p>Only report what you have seen yourself. Do not go on a line to look for something to report. Everyone can see and use what you report. We can take any report off the map, and we can stop taking reports.</p>
+  <h3>On the line</h3>
+  <p>A phone’s position can be off by hundreds of feet, its battery can run out, and what the map says is ahead can be wrong or incomplete. Do not look at the phone while you ride: stop first. Plans, distances and times are estimates and not advice.</p>
+  <p>Old track, bridges and tunnels can fail without warning. You are responsible for your own safety and choices, and for the rules that apply where you are. In an emergency, call 911. For an emergency at a railroad crossing, call the number on the blue sign there.</p>
+  <h3>No warranty</h3>
+  <p>The map is provided as it is, without any promise that it is correct, complete, safe or available. As far as the law allows, the people who make it are not liable for injury, loss or damage from using it or from not being able to use it.</p>
+  <h3>Other people’s data and sites</h3>
+  <p>The map data belongs to its sources and has their terms. Data from <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> is under the Open Database License, and so are the files of this map that are made from it. We do not control the sites that this map links to, and we do not run or check the tours that it lists.</p>
+  <h3>Changes</h3>
+  <p>These terms can change. The date at the top shows when they last did.</p>
+  <div class="row"><button class="shut">Close</button></div>
+</dialog>
+<dialog id="privacy" class="text" aria-labelledby="privacy-title">
+  <h2 id="privacy-title" tabindex="-1" autofocus>Privacy policy</h2>
+  <p class="small">Last changed December 28, 2026</p>
+  <p>This map has no accounts, no ads, no cookies and no tracking.</p>
+  <h3>What stays on your device</h3>
+  <p>These are kept in your browser or in the app on your phone, and are not sent to us: your plans and riding speed, the rides that you record, the maps that you save, lines that you turned around, and settings such as dark mode. To remove them, delete them in the map or clear this site’s data in your browser. If you delete the app, they are gone.</p>
+  <h3>When you report a blocked spot</h3>
+  <p>Nothing about you is in a report, and you do not have to sign in. It has the place, what is in the way, whether you could get past, and the day. <b>Everyone can see it.</b> If you say that someone else’s report is still there, gone or not true, everyone sees how many people said so, and the last day on which someone saw it.</p>
+  <p>The first time that you send something, your browser makes up a number. Our server keeps this number only scrambled, and differently for each report. That way you can take back your own report and nobody can answer twice, and what we keep does not show which reports came from the same person.</p>
+  <p>Like any website, our server sees your internet address. It uses it only to keep one visitor from sending too much or answering as several people, and does not write it down.</p>
+  <p>Your browser keeps the number, which reports are yours, what you said about others, the last list of reports, and what still waits for service. A report goes off the map a year after someone last said that the trouble is there. You can take yours back before that. If others have seen the same thing, it stays until one more person says that it is gone.</p>
+  <h3>Your location</h3>
+  <p>The map uses your location only in ride mode and when you tap <i>Find lines near me</i>, and only if you allow it. It stays on your phone, unless you send a report from ride mode: that has the place where you are, on the line. Your location is kept only while you record a ride. A recorded ride has the places where you were, with times.</p>
+  <h3>What others can see</h3>
+  <ul>
+    <li><b>Map pictures</b> come from the US Geological Survey and from Amazon Web Services. As with any website, they can see your internet address and which parts of the map you load. While the map follows you in ride mode, those are the parts around you. Pictures that you saved before are not loaded again.</li>
+    <li><b>Links</b> open other sites, which have their own policies. Driving directions and Street View send Google Maps the place that you picked.</li>
+  </ul>
+  <h3>What you choose to share</h3>
+  <p><i>Share</i> passes on the address of this map and the line that is open, to whoever you send it to. <i>Share this plan</i>, or <i>Send this plan to a phone</i> on a computer, adds the places where you start, stop and stay the night, and your riding speed. <i>Share GPX</i> and <i>Save my things</i> make files with your rides or plans, and you choose where they go. Your present location is in none of the links.</p>
+  <h3>Changes</h3>
+  <p>If this policy changes, so does the date at the top.</p>
+  <div class="row"><button class="shut">Close</button></div>
+</dialog>
+<script src="load.js"></script>
+</body>
+</html>
